@@ -5,12 +5,15 @@ import android.app.PictureInPictureParams
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.util.Rational
 import android.util.Size
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -61,8 +64,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,8 +87,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -100,6 +107,7 @@ import com.zenn889.putar.ui.theme.pressScale
 import com.zenn889.putar.ui.theme.rememberIsLowRamDevice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -110,6 +118,7 @@ object VideoPlayback {
     @Volatile var active: Boolean = false
     @Volatile var playing: Boolean = false
     @Volatile var aspect: Float = 16f / 9f
+    @Volatile var subtitlePickerOpen: Boolean = false
 
     /** true selama jendela Activity berada di mode Picture-in-Picture. */
     val inPip = mutableStateOf(false)
@@ -353,10 +362,36 @@ fun VideoCard(item: VideoItem, onClick: () -> Unit) {
     }
 }
 
-private fun subtitleMime(file: File): String = when (file.extension.lowercase()) {
-    "vtt" -> MimeTypes.TEXT_VTT
-    "ttml" -> MimeTypes.APPLICATION_TTML
-    else -> MimeTypes.APPLICATION_SUBRIP
+private const val CHOSEN_SUBTITLE_ID = "purewave-local-subtitle"
+
+private fun videoMediaItem(uri: Uri, subtitle: VideoSubtitle?, manual: Boolean): MediaItem {
+    val builder = MediaItem.Builder().setUri(uri)
+    if (subtitle != null) {
+        val config = MediaItem.SubtitleConfiguration.Builder(subtitle.uri)
+            .setLabel(subtitle.name)
+            .setMimeType(subtitle.mimeType)
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+        if (manual) config.setId(CHOSEN_SUBTITLE_ID)
+        else config.setLanguage("id")
+        builder.setSubtitleConfigurations(listOf(config.build()))
+    }
+    return builder.build()
+}
+
+private fun selectChosenSubtitle(player: ExoPlayer, tracks: Tracks, name: String) {
+    for (group in tracks.groups) {
+        if (group.type != C.TRACK_TYPE_TEXT) continue
+        for (index in 0 until group.length) {
+            val format = group.getTrackFormat(index)
+            if (!group.isTrackSupported(index) || (format.id != CHOSEN_SUBTITLE_ID && format.label != name)) continue
+            val override = TrackSelectionOverride(group.mediaTrackGroup, index)
+            val parameters = player.trackSelectionParameters
+            if (parameters.overrides[group.mediaTrackGroup] != override) {
+                player.trackSelectionParameters = parameters.buildUpon().setOverrideForType(override).build()
+            }
+            return
+        }
+    }
 }
 
 /**
@@ -415,29 +450,64 @@ fun VideoPlayerScreen(
     // U5: getaran halus pada aksi penting (geser kecerahan sengaja tidak
     // digetarkan supaya tidak berdebar terus saat jari menggeser)
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var showTracks by remember(item.contentUri) { mutableStateOf(false) }
+    var currentTracks by remember(item.contentUri) { mutableStateOf(Tracks.EMPTY) }
+    var audioOverride by remember(item.contentUri) { mutableStateOf<TrackSelectionOverride?>(null) }
+    val localSubtitles = remember(queue) { mutableStateMapOf<Uri, VideoSubtitle>() }
+    var subtitleTarget by remember { mutableStateOf<Uri?>(null) }
 
-    // subtitle di sebelah video (.srt / .vtt / .ttml)
-    val subtitleFile = remember(item.contentUri) { LyricsLoader.subtitleFile(item.filePath) }
+    val automaticSubtitle = remember(item.contentUri) {
+        LyricsLoader.subtitleFile(item.filePath)?.let { file ->
+            subtitleMime(file.name)?.let { VideoSubtitle(Uri.fromFile(file), file.name, it) }
+        }
+    }
+    val manualSubtitle = localSubtitles[item.contentUri]
+    val subtitle = manualSubtitle ?: automaticSubtitle
+    val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        VideoPlayback.subtitlePickerOpen = false
+        val target = subtitleTarget ?: return@rememberLauncherForActivityResult
+        if (uri == null) {
+            subtitleTarget = null
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val selected = withContext(Dispatchers.IO) { readVideoSubtitle(context, uri) }
+            subtitleTarget = null
+            if (selected == null) {
+                toast(context, "Pilih file subtitle SRT, VTT, atau TTML yang bisa dibaca")
+            } else {
+                localSubtitles[target] = selected
+                subsOn = true
+                showTracks = false
+                controls = true
+            }
+        }
+    }
     val resumeMs = remember(item.contentUri) {
         VideoPosStore.position(context, item.contentUri.toString())
     }
 
     DisposableEffect(item.contentUri) {
         VideoPlayback.active = true
-        val builder = MediaItem.Builder().setUri(item.contentUri)
-        if (subtitleFile != null) {
-            builder.setSubtitleConfigurations(
-                listOf(
-                    MediaItem.SubtitleConfiguration.Builder(android.net.Uri.fromFile(subtitleFile))
-                        .setMimeType(subtitleMime(subtitleFile))
-                        .setLanguage("id")
-                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                        .build()
-                )
-            )
+        val player = ExoPlayer.Builder(context).build()
+        val listener = object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                currentTracks = tracks
+                localSubtitles[item.contentUri]?.let {
+                    selectChosenSubtitle(player, tracks, it.name)
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (localSubtitles.remove(item.contentUri) != null) {
+                    toast(context, "Subtitle pilihan gagal dimuat. Subtitle otomatis dipakai")
+                }
+            }
         }
-        val player = ExoPlayer.Builder(context).build().apply {
-            setMediaItem(builder.build(), resumeMs)
+        player.apply {
+            addListener(listener)
+            setMediaItem(videoMediaItem(item.contentUri, subtitle, manualSubtitle != null), resumeMs)
             setPlaybackSpeed(speed)   // kecepatan ikut terbawa saat pindah video
             prepare()
             playWhenReady = true
@@ -451,6 +521,7 @@ fun VideoPlayerScreen(
             } else if (pos > 5_000L) {
                 VideoPosStore.save(context, item.contentUri.toString(), pos)
             }
+            player.removeListener(listener)
             player.release()
             exo = null
             VideoPlayback.active = false
@@ -462,15 +533,29 @@ fun VideoPlayerScreen(
     // supaya tidak ikut meredupkan bagian aplikasi yang lain
     DisposableEffect(Unit) {
         onDispose {
+            VideoPlayback.subtitlePickerOpen = false
             applyWindowBrightness(activity, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+        }
+    }
+
+    LaunchedEffect(exo, manualSubtitle) {
+        val player = exo ?: return@LaunchedEffect
+        val media = videoMediaItem(item.contentUri, subtitle, manualSubtitle != null)
+        if (player.currentMediaItem?.localConfiguration != media.localConfiguration) {
+            val position = player.currentPosition.coerceAtLeast(0L)
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+            player.setMediaItem(media, position)
+            player.prepare()
         }
     }
 
     // V7: video habis & masih ada berikutnya → hitung mundur 5 detik lalu lanjut
     // sendiri. Jeda 300 ms di awal supaya perpindahan video (yang sesaat masih
     // terbaca "habis") tidak memicu hitung mundur palsu.
-    LaunchedEffect(ended, idx, autoNextOff) {
-        if (shouldAutoNext(ended, idx < queue.size - 1, autoNextOff)) {
+    val trackOptionsOpen = showTracks || subtitleTarget != null
+    LaunchedEffect(ended, idx, autoNextOff, trackOptionsOpen) {
+        if (shouldAutoNext(ended, idx < queue.size - 1, autoNextOff || trackOptionsOpen)) {
             delay(300)
             countdown = 5
             while (countdown > 0) {
@@ -558,8 +643,8 @@ fun VideoPlayerScreen(
         controls = !inPip
     }
 
-    LaunchedEffect(playing, controls, ended, seeking) {
-        if (playing && controls && !ended && !seeking) {
+    LaunchedEffect(playing, controls, ended, seeking, trackOptionsOpen) {
+        if (playing && controls && !ended && !seeking && !trackOptionsOpen) {
             delay(3200)
             if (playing && controls && !seeking) controls = false
         }
@@ -802,7 +887,8 @@ fun VideoPlayerScreen(
                         subtitles = subsOn,
                         onSpeed = { speed = nextSpeed(speed) },
                         onFit = { mode = (mode + 1) % FIT_MODES.size },
-                        onSubtitles = { subsOn = it }
+                        onSubtitles = { subsOn = it },
+                        onTracks = { showTracks = true }
                     ) {
                         VideoTransport(
                             playing = playing && !ended,
@@ -863,5 +949,36 @@ fun VideoPlayerScreen(
                 }
             }
         }
+    }
+    if (showTracks && !inPip && !locked) {
+        VideoTrackSheet(
+            tracks = currentTracks,
+            audioOverride = audioOverride,
+            subtitle = subtitle,
+            hasManualSubtitle = manualSubtitle != null,
+            onSelectAudio = { choice ->
+                val player = exo
+                if (player != null) {
+                    val builder = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                    if (choice != null) builder.setOverrideForType(choice)
+                    player.trackSelectionParameters = builder.build()
+                    audioOverride = choice
+                }
+            },
+            onPickSubtitle = {
+                subtitleTarget = item.contentUri
+                VideoPlayback.subtitlePickerOpen = true
+                runCatching { subtitlePicker.launch(arrayOf("*/*")) }.onFailure {
+                    subtitleTarget = null
+                    VideoPlayback.subtitlePickerOpen = false
+                    toast(context, "Pemilih file subtitle tidak bisa dibuka")
+                }
+            },
+            onUseAutomaticSubtitle = {
+                localSubtitles.remove(item.contentUri)
+                subsOn = true
+            },
+            onDismiss = { showTracks = false }
+        )
     }
 }

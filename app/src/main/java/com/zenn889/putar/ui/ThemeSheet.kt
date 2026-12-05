@@ -1,6 +1,5 @@
 package com.zenn889.putar.ui
 
-import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -39,7 +38,9 @@ import com.zenn889.putar.ui.theme.Coral
 import com.zenn889.putar.ui.theme.FaintInk
 import com.zenn889.putar.ui.theme.MutedInk
 import com.zenn889.putar.ui.theme.ThemeMode
+import com.zenn889.putar.ui.theme.ThemeSettings
 import com.zenn889.putar.ui.theme.accentFromPrefs
+import com.zenn889.putar.ui.theme.saveThemeSettings
 import com.zenn889.putar.ui.theme.themeModeFromPrefs
 import com.zenn889.putar.ui.theme.themePrefs
 
@@ -65,12 +66,7 @@ fun ThemeSheet(onDismiss: () -> Unit) {
     }
 
     fun persist() {
-        prefs.edit()
-            .putString("theme_mode", mode.key)
-            .putString("theme_accent", accent.key)
-            .putBoolean("theme_dynamic", dynamic)
-            .apply()
-        (context as? Activity)?.recreate()
+        saveThemeSettings(context, ThemeSettings(mode, accent, dynamic))
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {

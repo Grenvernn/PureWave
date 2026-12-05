@@ -21,9 +21,9 @@ PureWave memutar musik dan video dari penyimpanan perangkat. Kelola pustaka, fav
 | Pustaka | Jelajahi lagu, album, artis, dan folder. Cari lintas metadata, pilih urutan, atau putar koleksi secara acak. |
 | Musik | Lanjutkan lagu dan antrean terakhir, geser progres, maju atau mundur 10 detik, atur kecepatan 0,5×–2×, dan pakai sleep timer. |
 | Lirik | Baca lirik tersinkron dari file `.lrc` atau lirik tertanam di MP3. Cari terjemahan lewat Google atau DuckDuckGo. |
-| Koleksi | Simpan favorit, susun antrean dan playlist, impor M3U/M3U8, ekspor M3U8, serta cadangkan favorit dan playlist ke JSON. |
+| Koleksi | Simpan favorit, susun antrean dan playlist, impor M3U/M3U8, ekspor M3U8, serta cadangkan koleksi, tema, equalizer, dan sesi musik ke JSON. |
 | Audio | Atur equalizer lima pita dan Bass Boost. Aktifkan normalisasi volume untuk lagu bertag ReplayGain. |
-| Video | Gunakan subtitle lokal, Fit/Isi/Zoom, pengaturan kecepatan, gestur kecerahan dan seek, kunci layar, serta Picture-in-Picture pada perangkat yang mendukungnya. |
+| Video | Pilih trek audio dan subtitle SRT/VTT/TTML, atur Fit/Isi/Zoom atau kecepatan, gunakan gestur dan kunci layar, serta buka Picture-in-Picture pada perangkat yang mendukungnya. |
 | Tampilan | Pilih tema terang, gelap, atau OLED dan sesuaikan aksen. Kontrol musik tersedia di mini player, widget, notifikasi, dan layar kunci. |
 
 ## Instal di Android
@@ -35,6 +35,8 @@ PureWave mendukung **Android 7.0 (API 24) ke atas**.
 3. Buka PureWave dan izinkan akses ke media yang ingin kamu putar.
 
 Pengguna versi v2.7.0–v2.15.0 perlu mencadangkan data sebelum migrasi karena sertifikat rilis berubah di v2.16.0. [Panduan pindah versi](INSTALL.md#pindah-dari-versi-lama)
+
+Buka **Setelan → Info aplikasi → Cek pembaruan** untuk melihat rilis terbaru melalui browser.
 
 ## Pengembangan
 

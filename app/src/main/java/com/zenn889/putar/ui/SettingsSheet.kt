@@ -1,22 +1,26 @@
 package com.zenn889.putar.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Assessment
@@ -24,14 +28,13 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -43,32 +46,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.pm.PackageInfoCompat
 import com.zenn889.putar.AudioFx
+import com.zenn889.putar.R
+import com.zenn889.putar.data.BackupData
+import com.zenn889.putar.ui.theme.Radius
+import com.zenn889.putar.ui.theme.Space
 import com.zenn889.putar.versionName
-import com.zenn889.putar.ui.theme.Coral
-import com.zenn889.putar.ui.theme.CoralBright
-import com.zenn889.putar.ui.theme.FaintInk
-import com.zenn889.putar.ui.theme.Ink
-import com.zenn889.putar.ui.theme.MutedInk
 
-/**
- * Teks lisensi MIT. Ditampilkan di dalam aplikasi (Setelan → Info aplikasi →
- * "Lihat teks lisensi") supaya notis hak cipta & izin ikut menyertai setiap
- * salinan APK yang disebarkan, bukan hanya ada di repo GitHub.
- */
 private val MIT_LICENSE_TEXT = """
     MIT License
 
@@ -93,6 +90,8 @@ private val MIT_LICENSE_TEXT = """
     SOFTWARE.
 """.trimIndent()
 
+private const val LATEST_RELEASE = "https://github.com/zenn889/PureWave/releases/latest"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
@@ -108,257 +107,193 @@ fun SettingsSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showAbout by remember { mutableStateOf(false) }
-    var showTheme by remember { mutableStateOf(false) }
-    var showLicense by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showTheme by rememberSaveable { mutableStateOf(false) }
+    var showLicense by rememberSaveable { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 26.dp)
+    when {
+        showLicense -> AlertDialog(
+            onDismissRequest = { showLicense = false },
+            title = { Text("Lisensi MIT") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text(MIT_LICENSE_TEXT, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLicense = false }) { Text("Kembali") } }
+        )
+        showAbout -> AppInfoSheet(
+            onLicense = { showLicense = true },
+            onDismiss = { showAbout = false }
+        )
+        showTheme -> ThemeSheet(onDismiss = { showTheme = false })
+        else -> ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = colors.surface
         ) {
-            Text(
-                "Setelan",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-            Spacer(Modifier.height(6.dp))
-
-            val fxOk = AudioFx.available && AudioFx.currentSession() > 0
-            SettingsRow(
-                icon = Icons.Filled.Equalizer,
-                title = "Equalizer & Bass",
-                subtitle = if (fxOk) "Aktif — terpasang di sesi audio"
-                else "5 pita, preset, bass boost",
-                onClick = onEqualizer
-            )
-            SettingsToggleRow(
-                icon = Icons.AutoMirrored.Filled.VolumeUp,
-                title = "Normalisasi volume",
-                subtitle = if (volumeNorm)
-                    "Aktif — mengikuti tag ReplayGain tiap lagu"
-                else "Samakan kenyaringan antar lagu (butuh tag ReplayGain)",
-                checked = volumeNorm,
-                onCheckedChange = onToggleVolumeNorm
-            )
-            SettingsRow(
-                icon = Icons.Filled.Palette,
-                title = "Tampilan & tema",
-                subtitle = themeSummary(context),
-                onClick = { showTheme = true }
-            )
-            SettingsRow(
-                icon = Icons.Filled.FilterAlt,
-                title = "Filter pustaka",
-                subtitle = "Pendek, nada dering, duplikat",
-                onClick = onOpenFilters
-            )
-            SettingsRow(
-                icon = Icons.Filled.Assessment,
-                title = "Statistik mendengar",
-                subtitle = "Jumlah putar & menit didengar",
-                onClick = onStats
-            )
-            SettingsRow(
-                icon = Icons.Filled.Backup,
-                title = "Cadangkan data",
-                subtitle = "Favorit & playlist → file JSON",
-                onClick = onBackup
-            )
-            SettingsRow(
-                icon = Icons.Filled.Restore,
-                title = "Pulihkan data",
-                subtitle = "Ambil dari file cadangan",
-                onClick = onRestore
-            )
-            SettingsRow(
-                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                title = "Playlist",
-                subtitle = "Buat & kelola daftar putar",
-                onClick = onPlaylists
-            )
-            SettingsRow(
-                icon = Icons.Filled.Timer,
-                title = "Sleep timer",
-                subtitle = "Musik berhenti otomatis (10–90 menit)",
-                onClick = onSleep
-            )
-            SettingsRow(
-                icon = Icons.Filled.Info,
-                title = "Info aplikasi",
-                subtitle = "PureWave — versi, detail & lisensi",
-                onClick = { showAbout = true }
-            )
-
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "Ada masalah? Lampirkan isi file ini saat melapor:",
-                style = MaterialTheme.typography.bodySmall,
-                color = MutedInk,
-                modifier = Modifier.padding(horizontal = 14.dp)
-            )
-            Text(
-                "Android/data/com.zenn889.putar/files/eq.log" +
-                    " dan crash.txt",
-                style = MaterialTheme.typography.bodySmall,
-                color = FaintInk,
-                modifier = Modifier.padding(horizontal = 14.dp)
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = Space.lg).padding(bottom = Space.xl),
+                verticalArrangement = Arrangement.spacedBy(Space.lg)
+            ) {
+                Text("Setelan", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                SettingsGroup("Audio") {
+                    SettingsRow(
+                        Icons.Filled.Equalizer, "Equalizer & Bass",
+                        if (AudioFx.available && AudioFx.currentSession() > 0) "Terhubung ke sesi audio" else "5 pita, preset, dan Bass Boost",
+                        onEqualizer
+                    )
+                    SettingsToggleRow(
+                        Icons.AutoMirrored.Filled.VolumeUp, "Normalisasi volume",
+                        "Ikuti tag ReplayGain di file lagu", volumeNorm, onToggleVolumeNorm
+                    )
+                    SettingsRow(Icons.Filled.Timer, "Sleep timer", "Jadwalkan pemutaran berhenti", onSleep)
+                }
+                SettingsGroup("Pustaka & tampilan") {
+                    SettingsRow(Icons.Filled.Palette, "Tema", themeSummary(context)) { showTheme = true }
+                    SettingsRow(Icons.Filled.FilterAlt, "Filter pustaka", "Lagu pendek, nada dering, duplikat", onOpenFilters)
+                    SettingsRow(Icons.AutoMirrored.Filled.PlaylistPlay, "Playlist", "Kelola daftar putar", onPlaylists)
+                    SettingsRow(Icons.Filled.Assessment, "Statistik mendengar", "Jumlah putar dan waktu mendengar", onStats)
+                }
+                SettingsGroup("Data") {
+                    SettingsRow(Icons.Filled.Backup, "Cadangkan data", "Koleksi, tema, equalizer, dan antrean", onBackup)
+                    SettingsRow(Icons.Filled.Restore, "Pulihkan data", "Pilih file JSON cadangan PureWave", onRestore)
+                }
+                SettingsGroup("Tentang") {
+                    SettingsRow(Icons.Filled.Info, "Info aplikasi", "Versi ${context.versionName()} · Pembaruan dan lisensi") {
+                        showAbout = true
+                    }
+                }
+                Text(
+                    "Log dukungan: Android/data/com.zenn889.putar/files/eq.log dan crash.txt",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
         }
     }
+}
 
-    if (showTheme) {
-        ThemeSheet(onDismiss = { showTheme = false })
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppInfoSheet(onLicense: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val version = remember(context) { context.versionName() }
+    val code = remember(context) {
+        runCatching {
+            PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
+        }.getOrNull()
     }
-
-    if (showAbout) {
-        val version = context.versionName()
-        val buildCode = runCatching {
-            PackageInfoCompat.getLongVersionCode(
-                context.packageManager.getPackageInfo(context.packageName, 0)
-            ).toInt()
-        }.getOrNull() ?: 0
-        val details = listOf(
-            "Pemutar musik offline dari penyimpanan HP-mu sendiri.",
-            "Tanpa izin internet · tanpa akun · tanpa iklan.",
-            "Favorit & playlist tersimpan 100% di perangkat.",
-            "Mesin Media3 (ExoPlayer) + kontrol di notifikasi & lock screen.",
-            "Format: MP3 · FLAC · WAV · AAC · OGG · M4A, dll.",
-            "Hi-res FLAC/WAV diputar sesuai DAC HP (resample, bukan bit-perfect)."
-        )
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .background(
-                                Brush.linearGradient(listOf(Coral, CoralBright)),
-                                CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.MusicNote,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "PureWave",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Ink
-                    )
-                    Text(
-                        "Pemutar musik offline",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MutedInk
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "v$version · build $buildCode",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = CoralBright,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    details.forEach { line ->
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(
-                                "•",
-                                color = Coral,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(end = 8.dp)
-                            )
-                            Text(
-                                line,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MutedInk,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Spacer(Modifier.height(7.dp))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Sumber & rilis: github.com/zenn889/PureWave",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FaintInk,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "MIT License · © 2026 zenn889",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FaintInk,
-                        textAlign = TextAlign.Center
-                    )
-                    TextButton(onClick = {
-                        showAbout = false
-                        showLicense = true
-                    }) {
-                        Text(
-                            "Lihat teks lisensi",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Coral,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) { Text("Tutup", color = Coral) }
-            }
-        )
-    }
-
-    // Notis lisensi ikut disertakan di dalam aplikasi, bukan hanya di repo —
-    // MIT meminta notis hak cipta & izin ini menyertai setiap salinan.
-    if (showLicense) {
-        AlertDialog(
-            onDismissRequest = { showLicense = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Text(
-                    "Lisensi",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Ink
-                )
-            },
-            text = {
-                Column(
-                    Modifier
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState())
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.lg).padding(bottom = Space.xl),
+            verticalArrangement = Arrangement.spacedBy(Space.lg)
+        ) {
+            Text("Info aplikasi", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Surface(
+                shape = RoundedCornerShape(Radius.xl),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f))
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().background(
+                        Brush.horizontalGradient(listOf(colors.primary.copy(alpha = 0.18f), Color.Transparent))
+                    ).padding(Space.lg),
+                    horizontalArrangement = Arrangement.spacedBy(Space.lg),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        MIT_LICENSE_TEXT,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedInk
-                    )
+                    Surface(shape = RoundedCornerShape(Radius.md), color = Color(0xFF252132)) {
+                        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(68.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Text("PureWave", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Pemutar musik dan video offline", color = colors.onSurfaceVariant)
+                        Text(
+                            if (code != null) "Versi $version · Build $code" else "Versi $version",
+                            color = colors.primary, style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showLicense = false
-                    showAbout = true
-                }) { Text("Kembali", color = Coral) }
             }
-        )
+            SettingsGroup("Yang baru di versi $version") {
+                Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Text("Info versi dan akses ke GitHub Releases.")
+                    Text("Backup tema, equalizer, dan sesi musik.")
+                    Text("Pilihan trek audio, subtitle lokal, dan kontrol video landscape.")
+                }
+            }
+            Button(
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LATEST_RELEASE)))
+                    } catch (_: ActivityNotFoundException) {
+                        toast(context, "Browser tidak tersedia untuk membuka GitHub Releases")
+                    } catch (_: SecurityException) {
+                        toast(context, "GitHub Releases tidak bisa dibuka")
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Cek pembaruan")
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Buka GitHub di browser", modifier = Modifier.size(18.dp))
+                }
+            }
+            TextButton(onClick = onLicense) { Text("Lisensi MIT · © 2026 zenn889") }
+        }
+    }
+}
+
+@Composable
+internal fun RestoreBackupDialog(backup: BackupData, onDismiss: () -> Unit, onRestore: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pulihkan cadangan?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Text("${backup.favorites.size} favorit · ${backup.playlists.size} playlist")
+                if (backup.theme != null) Text("Tema dan equalizer dari cadangan akan diterapkan.")
+                backup.session?.let { Text("Antrean ${it.uris.size} lagu dan posisi pemutaran akan dipulihkan dari pustaka perangkat.") }
+                Text("Favorit dan playlist saat ini akan diganti.")
+            }
+        },
+        confirmButton = { Button(onClick = onRestore) { Text("Pulihkan") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(Radius.lg),
+            color = colors.surfaceVariant.copy(alpha = 0.36f),
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.50f))
+        ) {
+            Column(Modifier.padding(Space.xs)) { content() }
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(Radius.md), color = Color.Transparent) {
+        SettingsRowContent(icon, title, subtitle) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -370,63 +305,35 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(shape = CircleShape, color = Coral.copy(alpha = 0.12f)) {
-            Box(
-                modifier = Modifier.size(40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = Coral, modifier = Modifier.size(20.dp))
-            }
+    Box(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)) {
+        SettingsRowContent(icon, title, subtitle) {
+            Switch(checked = checked, onCheckedChange = null)
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MutedInk)
-        }
-        Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
 @Composable
-private fun SettingsRow(
+private fun SettingsRowContent(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    trailing: @Composable () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.md),
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(shape = CircleShape, color = Coral.copy(alpha = 0.12f)) {
-            Box(
-                modifier = Modifier.size(40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = Coral, modifier = Modifier.size(21.dp))
+        Surface(shape = RoundedCornerShape(Radius.sm), color = colors.primaryContainer) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(21.dp))
             }
         }
-        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MutedInk
-            )
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
+        trailing()
     }
 }

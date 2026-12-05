@@ -8,6 +8,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+internal data class AudioFxSettings(
+    val enabled: Boolean,
+    val preset: String,
+    val bands: List<Int>,
+    val bass: Int
+)
+
 /**
  * Equalizer + Bass Boost native (android.media.audiofx), ditempelkan ke sesi
  * audio ExoPlayer. Persist di SharedPreferences; semua operasi dari UI/main.
@@ -49,6 +56,20 @@ object AudioFx {
     fun bandLevel(c: Context, index: Int): Int = prefs(c).getInt("band$index", 0) // mB
 
     fun currentSession(): Int = sessionId
+
+    internal fun settings(c: Context) = AudioFxSettings(
+        isEnabled(c), preset(c), List(BAND_COUNT) { bandLevel(c, it) }, bassLevel(c)
+    )
+
+    internal fun restoreSettings(c: Context, settings: AudioFxSettings) {
+        val edit = prefs(c).edit()
+            .putBoolean("enabled", settings.enabled)
+            .putString("preset", settings.preset)
+            .putInt("bass", settings.bass)
+        settings.bands.forEachIndexed { index, level -> edit.putInt("band$index", level) }
+        edit.apply()
+        applyCurrent(c)
+    }
 
     fun setEnabled(c: Context, value: Boolean) {
         prefs(c).edit().putBoolean("enabled", value).apply()

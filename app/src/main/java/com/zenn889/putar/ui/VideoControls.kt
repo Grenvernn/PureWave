@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.SubtitlesOff
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -95,7 +97,6 @@ internal fun VideoTitleBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun VideoControlPanel(
     durationMs: Long,
@@ -108,73 +109,112 @@ internal fun VideoControlPanel(
     onSpeed: () -> Unit,
     onFit: () -> Unit,
     onSubtitles: (Boolean) -> Unit,
+    onTracks: () -> Unit,
     playbackControls: @Composable () -> Unit
+) {
+    VideoPanel {
+        BoxWithConstraints(Modifier.padding(horizontal = Space.sm, vertical = Space.xs)) {
+            val timeline: @Composable () -> Unit = {
+                VideoTimeline(
+                    durationMs, readPosition, onSeekChange, onSeekFinished, speed, fit, subtitles,
+                    onSpeed, onFit, onSubtitles, onTracks
+                )
+            }
+            if (maxWidth >= 560.dp) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Space.md),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.weight(1f)) { timeline() }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { playbackControls() }
+                }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    timeline()
+                    playbackControls()
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VideoTimeline(
+    durationMs: Long,
+    readPosition: () -> Long,
+    onSeekChange: (Long) -> Unit,
+    onSeekFinished: () -> Unit,
+    speed: Float,
+    fit: FitMode,
+    subtitles: Boolean,
+    onSpeed: () -> Unit,
+    onFit: () -> Unit,
+    onSubtitles: (Boolean) -> Unit,
+    onTracks: () -> Unit
 ) {
     val accent = CoralBright
     val position = readPosition().coerceIn(0L, durationMs)
     val fraction = if (durationMs > 0L) (position.toDouble() / durationMs).toFloat() else 0f
-    VideoPanel {
-        Column(
-            modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Slider(
-                value = fraction,
-                enabled = durationMs > 0L,
-                onValueChange = { onSeekChange((it.toDouble() * durationMs).toLong()) },
-                onValueChangeFinished = onSeekFinished,
-                thumb = {
-                    Box(Modifier.size(12.dp).background(accent, CircleShape))
-                },
-                track = { state ->
-                    WaveSeekTrack(
-                        progress = { state.value },
-                        active = accent,
-                        inactive = Color.White.copy(alpha = 0.25f),
-                        height = 12.dp
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp)
-                    .padding(horizontal = Space.xs)
-                    .semantics { contentDescription = "Posisi video" }
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = Space.xs),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "${fmtMs(position)} / ${fmtMs(durationMs)}",
-                    modifier = Modifier.weight(1f),
-                    color = Color.White.copy(alpha = 0.82f),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Slider(
+            value = fraction,
+            enabled = durationMs > 0L,
+            onValueChange = { onSeekChange((it.toDouble() * durationMs).toLong()) },
+            onValueChangeFinished = onSeekFinished,
+            thumb = {
+                Box(Modifier.size(12.dp).background(accent, CircleShape))
+            },
+            track = { state ->
+                WaveSeekTrack(
+                    progress = { state.value },
+                    active = accent,
+                    inactive = Color.White.copy(alpha = 0.25f),
+                    height = 12.dp
                 )
-                TextButton(
-                    onClick = onSpeed,
-                    contentPadding = PaddingValues(horizontal = Space.sm),
-                    modifier = Modifier.semantics { contentDescription = "Kecepatan putar ${fmtSpeed(speed)}" }
-                ) {
-                    Text(fmtSpeed(speed), color = Color.White, fontWeight = FontWeight.SemiBold)
-                }
-                TextButton(
-                    onClick = onFit,
-                    contentPadding = PaddingValues(horizontal = Space.sm),
-                    modifier = Modifier.semantics { contentDescription = "Tampilan video ${fit.desc}" }
-                ) {
-                    Text(fit.label, color = Color.White, fontWeight = FontWeight.SemiBold)
-                }
-                IconToggleButton(checked = subtitles, onCheckedChange = onSubtitles) {
-                    Icon(
-                        if (subtitles) Icons.Filled.Subtitles else Icons.Filled.SubtitlesOff,
-                        contentDescription = "Subtitle",
-                        tint = if (subtitles) accent else Color.White
-                    )
-                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .padding(horizontal = Space.xs)
+                .semantics { contentDescription = "Posisi video" }
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = Space.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "${fmtMs(position)} / ${fmtMs(durationMs)}",
+                modifier = Modifier.weight(1f),
+                color = Color.White.copy(alpha = 0.82f),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            TextButton(
+                onClick = onSpeed,
+                contentPadding = PaddingValues(horizontal = Space.sm),
+                modifier = Modifier.semantics { contentDescription = "Kecepatan putar ${fmtSpeed(speed)}" }
+            ) {
+                Text(fmtSpeed(speed), color = Color.White, fontWeight = FontWeight.SemiBold)
             }
-            playbackControls()
+            TextButton(
+                onClick = onFit,
+                contentPadding = PaddingValues(horizontal = Space.sm),
+                modifier = Modifier.semantics { contentDescription = "Tampilan video ${fit.desc}" }
+            ) {
+                Text(fit.label, color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+            IconToggleButton(checked = subtitles, onCheckedChange = onSubtitles) {
+                Icon(
+                    if (subtitles) Icons.Filled.Subtitles else Icons.Filled.SubtitlesOff,
+                    contentDescription = "Subtitle",
+                    tint = if (subtitles) accent else Color.White
+                )
+            }
+            IconButton(onClick = onTracks) {
+                Icon(Icons.Filled.Tune, contentDescription = "Trek audio dan subtitle", tint = Color.White)
+            }
         }
     }
 }

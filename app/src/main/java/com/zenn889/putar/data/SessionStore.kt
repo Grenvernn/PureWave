@@ -2,7 +2,8 @@ package com.zenn889.putar.data
 
 import android.content.Context
 import org.json.JSONArray
-import org.json.JSONObject
+
+internal data class PlaybackSession(val uris: List<String>, val index: Int, val positionMs: Long)
 
 /**
  * Ingatan sesi: antrian terakhir (content-URI lagu), indeks, dan posisi —
@@ -38,7 +39,7 @@ object SessionStore {
         }
     }
 
-    fun load(c: Context): Triple<List<String>, Int, Long>? = runCatching {
+    internal fun load(c: Context): PlaybackSession? = runCatching {
         val p = prefs(c)
         val raw = p.getString(KEY_QUEUE, null) ?: return@runCatching null
         val arr = JSONArray(raw)
@@ -49,7 +50,10 @@ object SessionStore {
             }
         }
         if (uris.isEmpty()) return@runCatching null
-        Triple(uris, p.getInt(KEY_INDEX, 0).coerceIn(0, uris.size - 1), p.getLong(KEY_POS, 0L))
+        PlaybackSession(
+            uris, p.getInt(KEY_INDEX, 0).coerceIn(uris.indices),
+            p.getLong(KEY_POS, 0L).coerceAtLeast(0L)
+        )
     }.getOrNull()
 
     fun clear(c: Context) {

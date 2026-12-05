@@ -2,6 +2,12 @@
 
 Paket APK dan catatan setiap rilis tersedia di [GitHub Releases](https://github.com/zenn889/PureWave/releases).
 
+## v2.25.6
+
+- Setelan ditata ulang. Info aplikasi menampilkan versi, nomor build, ringkasan perubahan, dan tombol Cek pembaruan untuk membuka GitHub Releases di browser.
+- Cadangan JSON mencakup tema, equalizer, serta antrean dan posisi musik. Pemulihan memberi pratinjau sebelum mengganti koleksi dan mendukung cadangan versi lama.
+- Pemutar video menambahkan pemilih trek audio dan file subtitle SRT, VTT, atau TTML. Kontrol ditata berdampingan saat ruang landscape cukup lebar.
+
 ## v2.25.5
 
 - Perkenalkan monogram PureWave dengan gelombang coral di launcher dan layar pembuka. Ikon mendukung bentuk adaptif dan tema monokrom Android.

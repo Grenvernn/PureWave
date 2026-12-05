@@ -2,6 +2,7 @@ package com.zenn889.putar.ui.theme
 
 import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,10 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -139,6 +144,21 @@ fun accentFromPrefs(context: Context): AccentChoice =
         AccentChoice.entries.firstOrNull { it.key == key }
     } ?: AccentChoice.CORAL
 
+internal data class ThemeSettings(val mode: ThemeMode, val accent: AccentChoice, val dynamic: Boolean)
+
+internal fun readThemeSettings(context: Context) = ThemeSettings(
+    themeModeFromPrefs(context), accentFromPrefs(context),
+    themePrefs(context).getBoolean("theme_dynamic", false)
+)
+
+internal fun saveThemeSettings(context: Context, settings: ThemeSettings) {
+    themePrefs(context).edit()
+        .putString("theme_mode", settings.mode.key)
+        .putString("theme_accent", settings.accent.key)
+        .putBoolean("theme_dynamic", settings.dynamic)
+        .apply()
+}
+
 private data class AccentSet(
     val main: Color, val bright: Color,
     val on: Color, val container: Color, val onContainer: Color
@@ -239,10 +259,19 @@ private fun schemeFor(
 @Composable
 fun PutarTheme(content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val mode = themeModeFromPrefs(context)
-    val accentKey = accentFromPrefs(context)
-    val useDynamic = themePrefs(context).getBoolean("theme_dynamic", false) &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val prefs = remember(context) { themePrefs(context) }
+    var settings by remember(prefs) { mutableStateOf(readThemeSettings(context)) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == "theme_mode" || key == "theme_accent" || key == "theme_dynamic") {
+                settings = readThemeSettings(context)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val (mode, accentKey, dynamic) = settings
+    val useDynamic = dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val systemDark = isSystemInDarkTheme()
     val dark = when (mode) {
         ThemeMode.LIGHT -> false

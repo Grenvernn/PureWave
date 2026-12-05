@@ -80,6 +80,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.zenn889.putar.data.Album
+import com.zenn889.putar.data.BackupData
 import com.zenn889.putar.data.BackupStore
 import com.zenn889.putar.data.FavStore
 import com.zenn889.putar.data.LyricsLoader
@@ -88,6 +89,7 @@ import com.zenn889.putar.data.M3uPlaylist
 import com.zenn889.putar.data.MusicRepository
 import com.zenn889.putar.data.Playlist
 import com.zenn889.putar.data.PlaylistStore
+import com.zenn889.putar.data.PlaybackSession
 import com.zenn889.putar.data.SessionStore
 import com.zenn889.putar.data.StatsStore
 import com.zenn889.putar.data.Track
@@ -122,6 +124,7 @@ import com.zenn889.putar.ui.PureWaveBottomBar
 import com.zenn889.putar.ui.QueueEntry
 import com.zenn889.putar.ui.QueueSheet
 import com.zenn889.putar.ui.RecentlyAddedRow
+import com.zenn889.putar.ui.RestoreBackupDialog
 import com.zenn889.putar.ui.SettingsSheet
 import com.zenn889.putar.ui.SimpleEmpty
 import com.zenn889.putar.ui.SleepTimerDialog
@@ -193,7 +196,7 @@ class MainActivity : ComponentActivity() {
     /** Video jalan + user tekan Home → masuk Picture-in-Picture. */
     override fun onUserLeaveHint() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            VideoPlayback.active && VideoPlayback.playing
+            VideoPlayback.active && VideoPlayback.playing && !VideoPlayback.subtitlePickerOpen
         ) {
             runCatching { enterPictureInPictureMode(pipParams(VideoPlayback.aspect)) }
         }
@@ -808,19 +811,44 @@ fun PlayerApp() {
         }
     }
 
-    LaunchedEffect(granted, controller, audioScanned) {
+    var importedSession by remember { mutableStateOf<PlaybackSession?>(null) }
+    LaunchedEffect(granted, controller, audioScanned, importedSession) {
         val c = controller ?: return@LaunchedEffect
-        if (!granted || !audioScanned || c.mediaItemCount > 0) return@LaunchedEffect
-        val (uris, savedIndex, savedPosition) = SessionStore.load(context) ?: return@LaunchedEffect
-        val restored = restoreSessionQueue(uris, savedIndex, savedPosition, songsByUri)
-            ?: return@LaunchedEffect
+        val importing = importedSession != null
+        if (!granted || !audioScanned || (!importing && c.mediaItemCount > 0)) return@LaunchedEffect
+        val (uris, savedIndex, savedPosition) = importedSession ?: SessionStore.load(context) ?: return@LaunchedEffect
+        val available = if (importing) allSongsByUri else songsByUri
+        val restored = restoreSessionQueue(uris, savedIndex, savedPosition, available)
+        if (restored == null) {
+            if (importing) {
+                importedSession = null
+                toast(context, "Data dipulihkan. Lagu di antrean cadangan tidak tersedia")
+            }
+            return@LaunchedEffect
+        }
+        if (importing) {
+            c.pause()
+            c.stop()
+            c.shuffleModeEnabled = false
+            sleepEndOfTrack = false
+            sleepPrevIndex = -1
+            sleepSongsLeft = 0
+            sleepSongsPrevIndex = -1
+            nextStack = 0
+        }
+        val track = restored.tracks[restored.index]
+        val position = track.durationMs.takeIf { it > 0L }
+            ?.let { restored.positionMs.coerceAtMost(it) } ?: restored.positionMs
         val items = restored.tracks.map { it.toMediaItem() }
-        SessionStore.saveQueue(context, items.map { it.mediaId }, restored.index, restored.positionMs)
-        c.setMediaItems(items, restored.index, restored.positionMs)
-        progressState.positionMs.longValue = restored.positionMs
+        SessionStore.saveQueue(context, items.map { it.mediaId }, restored.index, position)
+        c.setMediaItems(items, restored.index, position)
+        progressState.positionMs.longValue = position
+        lastSavedPos = position
         mirror = readMirror(c)
-        if (shouldOfferContinue(restored.positionMs)) {
-            continueTrack = restored.tracks[restored.index] to restored.positionMs
+        continueTrack = if (shouldOfferContinue(position)) track to position else null
+        if (importing) {
+            importedSession = null
+            toast(context, "Data dipulihkan · ${items.size} lagu dalam antrean")
         }
     }
 
@@ -968,29 +996,45 @@ fun PlayerApp() {
     }
 
     // cadangkan / pulihkan data (SAF)
+    var pendingBackup by remember { mutableStateOf<BackupData?>(null) }
     val backupExport = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val ok = runCatching {
-            context.contentResolver.openOutputStream(uri)?.use {
-                it.write(BackupStore.buildJson(context).toByteArray())
-            } != null
-        }.getOrDefault(false)
-        toast(context, if (ok) "Cadangan tersimpan" else "Gagal menyimpan cadangan")
+        val activeSession = controller?.takeIf { it.mediaItemCount > 0 }?.let { player ->
+            val uris = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
+            PlaybackSession(
+                uris, player.currentMediaItemIndex.coerceIn(uris.indices),
+                player.currentPosition.coerceAtLeast(0L)
+            ).takeIf { uris.none(String::isBlank) }
+        }
+        val backup = BackupStore.snapshot(context, activeSession ?: SessionStore.load(context))
+        uiScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(BackupStore.encode(backup))
+                    } != null
+                }.getOrDefault(false)
+            }
+            toast(context, if (ok) "Cadangan tersimpan" else "Gagal menyimpan cadangan")
+        }
     }
     val backupImport = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val ok = runCatching {
-            val text = context.contentResolver.openInputStream(uri)
-                ?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-            BackupStore.applyJson(context, text)
-        }.getOrDefault(false)
-        favUris = FavStore.load(context)
-        reloadPlaylists()
-        toast(context, if (ok) "Data dipulihkan" else "File cadangan tidak valid")
+        uiScope.launch {
+            val backup = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        BackupStore.decode(it.readText())
+                    }
+                }.getOrNull()
+            }
+            if (backup == null) toast(context, "File cadangan PureWave tidak valid")
+            else pendingBackup = backup
+        }
     }
 
     // U2: bagian beranda muncul bertahap — sekali per sesi aplikasi, jadi tidak
@@ -1438,6 +1482,21 @@ fun PlayerApp() {
                 PlaybackService.current()?.refreshVolumeNorm()
             },
             onDismiss = { showSettings = false }
+        )
+    }
+
+    pendingBackup?.let { backup ->
+        RestoreBackupDialog(
+            backup = backup,
+            onDismiss = { pendingBackup = null },
+            onRestore = {
+                pendingBackup = null
+                BackupStore.apply(context, backup)
+                favUris = FavStore.load(context)
+                reloadPlaylists()
+                importedSession = backup.session
+                if (backup.session == null) toast(context, "Data dipulihkan")
+            }
         )
     }
 

@@ -19,8 +19,8 @@ android {
         applicationId = "com.zenn889.putar"
         minSdk = 24
         targetSdk = 36
-        versionCode = 61
-        versionName = "2.25.5"
+        versionCode = 62
+        versionName = "2.25.6"
     }
 
     signingConfigs {
@@ -97,4 +97,5 @@ dependencies {
 
     // unit test (JVM, tanpa perangkat)
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
