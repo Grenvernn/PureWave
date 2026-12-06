@@ -110,8 +110,9 @@ import com.zenn889.putar.ui.LibraryFilterDialog
 import com.zenn889.putar.ui.LibraryHeader
 import com.zenn889.putar.ui.LibraryList
 import com.zenn889.putar.ui.LibraryTab
-import com.zenn889.putar.ui.QuickAccessGrid
+import com.zenn889.putar.ui.QuickAccessRow
 import com.zenn889.putar.ui.QuickEntry
+import com.zenn889.putar.ui.RecentPlays
 import com.zenn889.putar.ui.SectionHeader
 import com.zenn889.putar.ui.LyricsSheet
 import com.zenn889.putar.ui.MiniPlayer
@@ -1243,12 +1244,11 @@ fun PlayerApp() {
                                         )
                                     ) {
                                         if (q.isEmpty()) {
-                                            item { HeroCard(rootSongs) { playList(rootSongs, 0, true) } }
                                             continueTrack?.let { (lagu, posisi) ->
-                                                item { ContinueRow(lagu, posisi) { resumePlay() } }
+                                                item(key = "continue") { ContinueRow(lagu, posisi) { resumePlay() } }
                                             }
-                                            item {
-                                                QuickAccessGrid(
+                                            item(key = "shortcuts") {
+                                                QuickAccessRow(
                                                     entries = listOf(
                                                         QuickEntry("album", "Album", Icons.Filled.Album, rootAlbums.size, true),
                                                         QuickEntry("artis", "Artis", Icons.Filled.People, rootArtists.size),
@@ -1272,18 +1272,19 @@ fun PlayerApp() {
                                                     }
                                                 }
                                             }
-                                            item {
-                                                RecentlyAddedRow(rootSongs) { list, idx ->
-                                                    playList(list, idx, false)
-                                                }
-                                            }
                                             if (statsRecent.isNotEmpty()) {
-                                                item {
-                                                    TrackStrip("Baru diputar", statsRecent) { list, idx ->
+                                                item(key = "recent-plays") {
+                                                    RecentPlays(statsRecent) { list, idx ->
                                                         playList(list, idx, false)
                                                     }
                                                 }
                                             }
+                                            item(key = "recent-additions") {
+                                                RecentlyAddedRow(rootSongs, libraryAlbums, onAlbum = { selAlbum = it }) { list, idx ->
+                                                    playList(list, idx, false)
+                                                }
+                                            }
+                                            item { HeroCard(rootSongs) { playList(rootSongs, 0, true) } }
                                             if (statsTop.isNotEmpty()) {
                                                 item {
                                                     TrackStrip("Paling sering diputar", statsTop) { list, idx ->

@@ -1,5 +1,6 @@
 package com.zenn889.putar.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
@@ -33,7 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.zenn889.putar.R
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -77,15 +79,10 @@ internal fun LibraryHeader(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(Radius.md))
-                    .background(Brush.linearGradient(listOf(colors.primary, colors.primary.copy(alpha = 0.77f)))),
+                    .background(Color(0xFF252132)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Filled.GraphicEq,
-                    contentDescription = null,
-                    tint = colors.onPrimary,
-                    modifier = Modifier.size(24.dp)
-                )
+                Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(40.dp))
             }
             Spacer(Modifier.width(Space.md))
             Text(

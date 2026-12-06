@@ -2,6 +2,12 @@
 
 Paket APK dan catatan setiap rilis tersedia di [GitHub Releases](https://github.com/zenn889/PureWave/releases).
 
+## v2.25.7
+
+- Beranda menampilkan pintasan yang bisa digeser dan petak Putar lagi dari riwayat lokal. Petak menyesuaikan lebar layar dan ukuran teks.
+- Ketuk sampul di Baru ditambahkan untuk membuka daftar lagu album. Lagu tanpa album bisa langsung diputar. Media tanpa sampul memakai ilustrasi piringan.
+- Pemutar musik menampilkan sampul dan kontrol berdampingan saat ruang landscape mencukupi.
+
 ## v2.25.6
 
 - Setelan ditata ulang. Info aplikasi menampilkan versi, nomor build, ringkasan perubahan, dan tombol Cek pembaruan untuk membuka GitHub Releases di browser.

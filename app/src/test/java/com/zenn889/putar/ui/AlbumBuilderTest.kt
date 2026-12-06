@@ -36,6 +36,23 @@ class AlbumBuilderTest {
     )
 
     @Test
+    fun `rak terbaru memilih album sekali dan mempertahankan lagu tanpa album meski ID bertabrakan`() {
+        val single = track("Single", "A", albumId = null)
+        val unknown = track("Lepas", "B", albumId = 0)
+        val old = track("Lama", "C", albumId = single.mediaId).copy(dateAddedMs = 10)
+        val new = old.copy(contentUri = "content://audio/baru", dateAddedMs = 30)
+        val picks = recentlyAddedPicks(listOf(old, single, unknown, new))
+        assertEquals(listOf(new, single, unknown), picks)
+    }
+
+    @Test
+    fun `rak terbaru menampilkan dua belas pilihan terbaru dan mendukung pustaka kosong`() {
+        val tracks = (1L..15L).map { id -> track("Lagu $id", "A", albumId = id).copy(dateAddedMs = id) }
+        assertEquals(tracks.reversed().take(12), recentlyAddedPicks(tracks))
+        assertTrue(recentlyAddedPicks(emptyList()).isEmpty())
+    }
+
+    @Test
     fun `tag ALBUM_ARTIST yang seragam dipakai sebagai pemilik album`() {
         val albums = buildAlbumsFrom(
             listOf(

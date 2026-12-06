@@ -80,6 +80,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -124,16 +125,16 @@ fun NowPlayingSheet(
     val glass = colors.onSurface.copy(alpha = if (dark) 0.11f else 0.07f)
     val glassBorder = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.15f))
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = colors.surface, dragHandle = null) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, sheetMaxWidth = 840.dp, containerColor = colors.surface, dragHandle = null) {
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(0.96f)) {
             PlayerBackdrop(mirror.artwork, accent, dark, lowRam, Modifier.matchParentSize())
-            val artSize = minOf((maxWidth - Space.xl * 2).coerceAtLeast(0.dp), maxHeight * 0.44f, 360.dp)
-            val playSize = if (maxWidth < 320.dp) 56.dp else 68.dp
-            val utilityColumns = if (maxWidth < 342.dp || LocalDensity.current.fontScale > 1.25f) 2 else 4
+            val wide = maxWidth >= 560.dp && maxWidth > maxHeight
+            val playSize = if (maxWidth < 320.dp || wide) 56.dp else 68.dp
+            val utilityColumns = if (maxWidth < 342.dp || LocalDensity.current.fontScale > 1.25f || wide && maxWidth < 680.dp) 2 else 4
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = if (wide) 840.dp else 560.dp)
                     .fillMaxWidth()
                     .padding(horizontal = Space.lg),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -157,25 +158,23 @@ fun NowPlayingSheet(
                     }
                 }
 
-                Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-                        .padding(top = Space.sm, bottom = Space.lg),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Space.md)
-                ) {
-                    val artShape = RoundedCornerShape(Radius.xl)
-                    Crossfade(
-                        targetState = mirror.artwork to mirror.title,
-                        modifier = Modifier.size(artSize)
-                            .shadow(Elev.card, artShape, clip = false)
-                            .clip(artShape)
-                            .border(glassBorder, artShape),
-                        animationSpec = if (lowRam) snap() else tween(Motion.quick),
-                        label = "sampul pemutar"
-                    ) { (uri, title) ->
-                        AlbumArt(uri = uri, size = artSize, shape = artShape, seed = title)
+                PlayerBody(
+                    wide = wide,
+                    artwork = { artSize ->
+                        val artShape = RoundedCornerShape(Radius.xl)
+                        Crossfade(
+                            targetState = mirror.artwork to mirror.title,
+                            modifier = Modifier.size(artSize)
+                                .shadow(Elev.card, artShape, clip = false)
+                                .clip(artShape)
+                                .border(glassBorder, artShape),
+                            animationSpec = if (lowRam) snap() else tween(Motion.quick),
+                            label = "sampul pemutar"
+                        ) { (uri, title) ->
+                            AlbumArt(uri = uri, size = artSize, shape = artShape, seed = title)
+                        }
                     }
-
+                ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Crossfade(
                             targetState = mirror.title to mirror.artist,
@@ -278,7 +277,7 @@ fun NowPlayingSheet(
                     ) {
                         Box(Modifier.weight(1f)) {
                             var showSpeed by remember { mutableStateOf(false) }
-                            PlayerUtility(Icons.Filled.Speed, fmtSpeed(mirror.speed), glass, glassBorder, "Kecepatan") {
+                            PlayerUtility(Icons.Filled.Speed, fmtSpeed(mirror.speed), "Kecepatan") {
                                 showSpeed = true
                             }
                             DropdownMenu(expanded = showSpeed, onDismissRequest = { showSpeed = false }) {
@@ -299,16 +298,51 @@ fun NowPlayingSheet(
                             }
                         }
                         Box(Modifier.weight(1f)) {
-                            PlayerUtility(Icons.Filled.Lyrics, "Lirik", glass, glassBorder, onClick = onOpenLyrics)
+                            PlayerUtility(Icons.Filled.Lyrics, "Lirik", onClick = onOpenLyrics)
                         }
                         Box(Modifier.weight(1f)) {
-                            PlayerUtility(Icons.Filled.Equalizer, "Equalizer", glass, glassBorder, onClick = onOpenEqualizer)
+                            PlayerUtility(Icons.Filled.Equalizer, "Equalizer", onClick = onOpenEqualizer)
                         }
                         Box(Modifier.weight(1f)) {
-                            PlayerUtility(Icons.AutoMirrored.Filled.QueueMusic, "Antrean", glass, glassBorder, onClick = onOpenQueue)
+                            PlayerUtility(Icons.AutoMirrored.Filled.QueueMusic, "Antrean", onClick = onOpenQueue)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerBody(
+    wide: Boolean,
+    artwork: @Composable (Dp) -> Unit,
+    controls: @Composable () -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight().padding(bottom = Space.sm)) {
+        val scroll = rememberScrollState()
+        if (wide) {
+            val artSize = minOf(maxWidth * 0.38f, maxHeight - Space.md, 320.dp).coerceAtLeast(0.dp)
+            Row(
+                Modifier.fillMaxWidth().align(Alignment.Center),
+                horizontalArrangement = Arrangement.spacedBy(Space.xl),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                artwork(artSize)
+                Column(
+                    Modifier.weight(1f).verticalScroll(scroll).padding(vertical = Space.sm),
+                    verticalArrangement = Arrangement.spacedBy(Space.md)
+                ) { controls() }
+            }
+        } else {
+            val artSize = minOf(maxWidth - Space.md, maxHeight * 0.52f, 380.dp).coerceAtLeast(0.dp)
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(scroll).padding(vertical = Space.sm),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Space.md)
+            ) {
+                artwork(artSize)
+                controls()
             }
         }
     }
@@ -403,14 +437,12 @@ private fun MediaController.seekByTenSeconds(deltaMs: Long, duration: Long) {
 private fun PlayerUtility(
     icon: ImageVector,
     label: String,
-    glass: Color,
-    border: BorderStroke,
     description: String? = null,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Radius.md),
-        color = glass, contentColor = colors.onSurface, border = border) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Radius.sm),
+        color = Color.Transparent, contentColor = colors.onSurface) {
         Column(
             Modifier.padding(horizontal = Space.xs, vertical = Space.md),
             horizontalAlignment = Alignment.CenterHorizontally,

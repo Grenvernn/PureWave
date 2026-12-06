@@ -46,8 +46,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -56,6 +58,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -76,7 +79,6 @@ import com.zenn889.putar.ui.theme.MutedInk
 import com.zenn889.putar.ui.theme.Elev
 import com.zenn889.putar.ui.theme.Radius
 import com.zenn889.putar.ui.theme.Space
-import com.zenn889.putar.ui.theme.SurfaceHigh
 import com.zenn889.putar.ui.theme.rememberIsLowRamDevice
 
 /** Wadah progres yang berdetak — hanya konsumennya (mini & layar penuh)
@@ -110,31 +112,38 @@ fun fmtMs(ms: Long): String {
     else "%d:%02d".format(m, s)
 }
 
+private val sleeveColors = listOf(
+    Color(0xFF973D46), Color(0xFF494776), Color(0xFF146863),
+    Color(0xFF814821), Color(0xFF2F5784), Color(0xFF754069)
+)
+
 @Composable
 fun ArtPlaceholder(modifier: Modifier = Modifier, seed: String? = null) {
-    // U4: dulu hanya kotak abu rata. Sekarang gradien lembut + huruf awal
-    // (kalau judulnya diketahui), supaya sampul yang tidak ada tetap enak dilihat.
     val initial = seed?.trim()?.firstOrNull()?.uppercaseChar()?.toString()
+    val tone = sleeveColors[Math.floorMod(seed.hashCode(), sleeveColors.size)]
     Box(
-        modifier = modifier.background(
-            Brush.linearGradient(listOf(SurfaceHigh, SurfaceHigh.copy(alpha = 0.62f), SurfaceHigh))
-        ),
-        contentAlignment = Alignment.Center
+        modifier = modifier.clearAndSetSemantics {}.drawWithCache {
+            val edge = size.minDimension
+            val spindle = Offset(size.width * 0.83f, size.height * 0.70f)
+            val background = Brush.linearGradient(listOf(tone, Color(0xFF171521)))
+            val groove = Stroke(width = (edge * 0.007f).coerceAtLeast(1f))
+            onDrawBehind {
+                drawRect(background)
+                drawCircle(Color.Black.copy(alpha = 0.24f), edge * 0.72f, spindle)
+                for (ring in 1..5) {
+                    drawCircle(Color.White.copy(alpha = 0.14f), edge * (0.18f + ring * 0.09f), spindle, style = groove)
+                }
+                drawCircle(tone, edge * 0.14f, spindle)
+                drawCircle(Color.White.copy(alpha = 0.70f), edge * 0.025f, spindle)
+            }
+        },
+        contentAlignment = Alignment.TopStart
     ) {
         if (initial != null) {
-            Text(
-                text = initial,
-                color = MutedInk,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+            Text(initial, modifier = Modifier.padding(start = Space.sm, top = Space.xs),
+                color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         } else {
-            Icon(
-                imageVector = Icons.Filled.MusicNote,
-                contentDescription = null,
-                tint = FaintInk,
-                modifier = Modifier.size(34.dp)
-            )
+            Icon(Icons.Filled.MusicNote, null, Modifier.padding(Space.sm).size(22.dp), tint = Color.White)
         }
     }
 }

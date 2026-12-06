@@ -224,9 +224,9 @@ private fun AppInfoSheet(onLicense: () -> Unit, onDismiss: () -> Unit) {
             }
             SettingsGroup("Yang baru di versi $version") {
                 Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Text("Info versi dan akses ke GitHub Releases.")
-                    Text("Backup tema, equalizer, dan sesi musik.")
-                    Text("Pilihan trek audio, subtitle lokal, dan kontrol video landscape.")
+                    Text("Putar lagi dari riwayat lokal lewat pintasan bersampul di beranda.")
+                    Text("Buka album dari deretan Baru ditambahkan.")
+                    Text("Putar musik dengan sampul dan kontrol berdampingan di layar lebar.")
                 }
             }
             Button(
