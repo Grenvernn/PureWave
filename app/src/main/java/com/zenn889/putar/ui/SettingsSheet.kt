@@ -224,9 +224,8 @@ private fun AppInfoSheet(onLicense: () -> Unit, onDismiss: () -> Unit) {
             }
             SettingsGroup("Yang baru di versi $version") {
                 Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Text("Putar lagi dari riwayat lokal lewat pintasan bersampul di beranda.")
-                    Text("Buka album dari deretan Baru ditambahkan.")
-                    Text("Putar musik dengan sampul dan kontrol berdampingan di layar lebar.")
+                    Text("Kartu beranda mengikuti lagu dan posisi pemutar. Ketuk untuk menjeda atau melanjutkan.")
+                    Text("Gelombang progres bergerak selama musik diputar.")
                 }
             }
             Button(

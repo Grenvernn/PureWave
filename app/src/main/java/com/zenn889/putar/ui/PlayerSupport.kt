@@ -29,6 +29,7 @@ internal fun readMirror(player: Player): PlayerMirror {
     val meta = player.mediaMetadata
     val has = player.mediaItemCount > 0
     return PlayerMirror(
+        mediaId = player.currentMediaItem?.mediaId,
         title = meta.title?.toString() ?: "",
         artist = meta.artist?.toString() ?: "",
         artwork = meta.artworkUri,

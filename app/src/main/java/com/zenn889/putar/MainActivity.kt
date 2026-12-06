@@ -149,7 +149,6 @@ import com.zenn889.putar.ui.matchesTokens
 import com.zenn889.putar.ui.pipParams
 import com.zenn889.putar.ui.readMirror
 import com.zenn889.putar.ui.searchTokens
-import com.zenn889.putar.ui.shouldOfferContinue
 import com.zenn889.putar.ui.sortedTracks
 import com.zenn889.putar.ui.toMediaItem
 import com.zenn889.putar.ui.toast
@@ -358,7 +357,6 @@ fun PlayerApp() {
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var mirror by remember { mutableStateOf(PlayerMirror()) }
     val progressState = remember { ProgressState() }
-    var continueTrack by remember { mutableStateOf<Pair<Track, Long>?>(null) }
     val uiScope = rememberCoroutineScope()
     // pelacak pemutaran untuk statistik & sejarah
     var lastPlayUri by remember { mutableStateOf<String?>(null) }
@@ -388,11 +386,6 @@ fun PlayerApp() {
                 ) {
                     mirror = readMirror(player)
                     progressState.positionMs.longValue = mirror.positionMs
-                    if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) &&
-                        continueTrack?.first?.contentUri != player.currentMediaItem?.mediaId
-                    ) {
-                        continueTrack = null
-                    }
                     // catat mulai lagu untuk statistik & sejarah
                     if (player.isPlaying) {
                         val id = player.currentMediaItem?.mediaId
@@ -684,7 +677,6 @@ fun PlayerApp() {
         val c = controller ?: return
         val items = list.map { it.toMediaItem() }
         val start = if (shuffled) Random.nextInt(items.size) else index.coerceIn(0, items.size - 1)
-        continueTrack = null
         sleepEndOfTrack = false
         sleepPrevIndex = -1
         nextStack = 0
@@ -698,9 +690,14 @@ fun PlayerApp() {
         )
     }
 
-    fun resumePlay() {
+    fun togglePlayback() {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return
+        if (c.isPlaying) {
+            c.pause()
+            return
+        }
+        if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
         c.play()
     }
@@ -846,7 +843,6 @@ fun PlayerApp() {
         progressState.positionMs.longValue = position
         lastSavedPos = position
         mirror = readMirror(c)
-        continueTrack = if (shouldOfferContinue(position)) track to position else null
         if (importing) {
             importedSession = null
             toast(context, "Data dipulihkan · ${items.size} lagu dalam antrean")
@@ -1072,13 +1068,7 @@ fun PlayerApp() {
                         mirror = miniSource.value,
                         progress = progressState,
                         onClick = { if (mirror.hasMedia) showFullPlayer = true },
-                        onPlayPause = {
-                            val c = controller ?: return@MiniPlayer
-                            if (mirror.playing) c.pause()
-                            else if (c.mediaItemCount > 0 &&
-                                (c.playbackState == Player.STATE_IDLE || c.currentMediaItem != null)
-                            ) resumePlay()
-                        },
+                        onPlayPause = ::togglePlayback,
                         onNext = { controller?.seekToNextMediaItem() }
                     )
                 }
@@ -1244,8 +1234,10 @@ fun PlayerApp() {
                                         )
                                     ) {
                                         if (q.isEmpty()) {
-                                            continueTrack?.let { (lagu, posisi) ->
-                                                item(key = "continue") { ContinueRow(lagu, posisi) { resumePlay() } }
+                                            if (mirror.hasMedia) {
+                                                item(key = "continue") {
+                                                    ContinueRow(mirror, progressState, allSongsByUri[mirror.mediaId], ::togglePlayback)
+                                                }
                                             }
                                             item(key = "shortcuts") {
                                                 QuickAccessRow(
@@ -1403,12 +1395,7 @@ fun PlayerApp() {
             onDismiss = { showFullPlayer = false },
             onToggleShuffle = { controller?.shuffleModeEnabled = !(mirror.shuffle) },
             onPrev = { controller?.seekToPreviousMediaItem() },
-            onPlayPause = {
-                controller?.let { c ->
-                    if (mirror.playing) c.pause()
-                    else if (c.mediaItemCount > 0) resumePlay()
-                }
-            },
+            onPlayPause = ::togglePlayback,
             onNext = { controller?.seekToNextMediaItem() },
             onToggleRepeat = {
                 controller?.let { c ->

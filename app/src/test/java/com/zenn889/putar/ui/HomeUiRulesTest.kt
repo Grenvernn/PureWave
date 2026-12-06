@@ -1,26 +1,10 @@
 package com.zenn889.putar.ui
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Aturan-aturan UI baru yang bisa diuji tanpa perangkat:
- * - kartu "Lanjutkan mendengarkan" (U4)
- * - pembersihan simpanan miniatur video (U6)
- * Kalau salah, akibatnya terasa jauh di HP: kartu muncul untuk lagu yang baru
- * 1 detik diputar, atau folder cache tumbuh tanpa batas / terhapus berlebihan.
- */
 class HomeUiRulesTest {
-
-    @Test
-    fun `kartu Lanjutkan hanya untuk posisi di atas 5 detik`() {
-        assertFalse(shouldOfferContinue(0L))
-        assertFalse(shouldOfferContinue(5_000L))
-        assertTrue(shouldOfferContinue(5_001L))
-        assertTrue(shouldOfferContinue(600_000L))
-    }
 
     @Test
     fun `miniatur tidak dihapus selama masih di bawah batas`() {

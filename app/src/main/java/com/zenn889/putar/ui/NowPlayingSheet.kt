@@ -210,7 +210,7 @@ fun NowPlayingSheet(
                         border = glassBorder
                     ) {
                         Column(Modifier.padding(horizontal = Space.xs, vertical = Space.sm)) {
-                            PlaybackSeekBar(mirror.durationMs, progress, controller, accent)
+                            PlaybackSeekBar(mirror.durationMs, mirror.playing, progress, controller, accent)
 
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 IconToggleButton(
@@ -382,7 +382,7 @@ private fun PlayerBackdrop(artwork: Uri?, accent: Color, dark: Boolean, lowRam: 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlaybackSeekBar(duration: Long, progress: ProgressState, controller: MediaController?, accent: Color) {
+private fun PlaybackSeekBar(duration: Long, playing: Boolean, progress: ProgressState, controller: MediaController?, accent: Color) {
     var scrubbing by remember(controller?.currentMediaItem?.mediaId, duration) { mutableFloatStateOf(-1f) }
     val current = progress.positionMs.longValue.coerceIn(0L, duration)
     val seekable = duration > 0 && controller?.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) == true
@@ -408,6 +408,7 @@ private fun PlaybackSeekBar(duration: Long, progress: ProgressState, controller:
             track = { state ->
                 WaveSeekTrack(
                     progress = { state.value },
+                    playing = playing && scrubbing < 0f,
                     active = playedColor,
                     inactive = colors.onSurface.copy(alpha = 0.24f)
                 )

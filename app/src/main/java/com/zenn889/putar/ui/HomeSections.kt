@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,38 +83,31 @@ fun SectionHeader(
     }
 }
 
-/** Kartu "Lanjutkan" hanya muncul kalau posisi terakhir sudah lewat 5 detik. */
-internal fun shouldOfferContinue(positionMs: Long): Boolean = positionMs > 5_000L
-
-/**
- * Kartu "Lanjutkan mendengarkan" (U4) — lagu & posisi terakhir dari sesi
- * sebelumnya, supaya tidak perlu mencari lagunya lagi. Ketuk untuk melanjutkan;
- * pemutaran memakai jalur auto-resume yang sudah ada.
- */
 @Composable
-fun ContinueRow(track: Track, positionMs: Long, onPlay: () -> Unit) {
-    val frac = if (track.durationMs > 0L) {
-        (positionMs.toFloat() / track.durationMs).coerceIn(0f, 1f)
-    } else 0f
+fun ContinueRow(mirror: PlayerMirror, progress: ProgressState, track: Track?, onToggle: () -> Unit) {
+    val title = mirror.title.ifBlank { track?.title ?: "Tanpa judul" }
+    val artist = mirror.artist.ifBlank { track?.displayArtist ?: "Artis tak dikenal" }
+    val duration = mirror.durationMs.takeIf { it > 0 } ?: track?.durationMs ?: 0L
+    val fraction = { if (duration > 0) (progress.positionMs.longValue.toFloat() / duration).coerceIn(0f, 1f) else 0f }
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Surface(
-        onClick = onPlay,
+        onClick = onToggle,
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.xs),
         shape = RoundedCornerShape(Radius.lg),
         color = colors.primary.copy(alpha = 0.08f).compositeOver(colors.surface),
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Text("Lanjutkan mendengarkan", style = typography.labelLarge, color = colors.onSurfaceVariant)
+            Text(if (mirror.playing) "Sedang diputar" else "Lanjutkan mendengarkan", style = typography.labelLarge, color = colors.onSurfaceVariant)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Space.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AlbumArt(track.artUri.toArtUri(), size = 52.dp, seed = track.title)
+                AlbumArt(mirror.artwork ?: track?.artUri.toArtUri(), size = 52.dp, seed = title)
                 Column(Modifier.weight(1f)) {
                     Text(
-                        track.title,
+                        title,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = typography.bodyLarge,
@@ -121,7 +115,7 @@ fun ContinueRow(track: Track, positionMs: Long, onPlay: () -> Unit) {
                         color = colors.onSurface
                     )
                     Text(
-                        "${track.displayArtist} · ${fmtMs(positionMs)}",
+                        "$artist · ${fmtMs(progress.positionMs.longValue)}",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = typography.bodySmall,
@@ -132,13 +126,15 @@ fun ContinueRow(track: Track, positionMs: Long, onPlay: () -> Unit) {
                     modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.primary),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = colors.onPrimary)
+                    Icon(if (mirror.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (mirror.playing) "Jeda" else "Putar", tint = colors.onPrimary)
                 }
             }
-            if (track.durationMs > 0L) {
-                Box(Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo(frac, 0f..1f) }) {
+            if (duration > 0L) {
+                Box(Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction(), 0f..1f) }) {
                     WaveSeekTrack(
-                        progress = { frac },
+                        progress = fraction,
+                        playing = mirror.playing,
                         active = colors.primary,
                         inactive = colors.onSurface.copy(alpha = 0.16f),
                         height = 8.dp

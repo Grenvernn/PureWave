@@ -89,6 +89,7 @@ class ProgressState {
 
 /** Cermin kondisi pemutar untuk UI. */
 data class PlayerMirror(
+    val mediaId: String? = null,
     val title: String = "",
     val artist: String = "",
     val artwork: Uri? = null,
@@ -393,6 +394,7 @@ fun MiniPlayer(
                 ) {
                     WaveSeekTrack(
                         progress = fraction,
+                        playing = mirror.playing,
                         active = accent,
                         inactive = colors.onSurface.copy(alpha = 0.14f),
                         height = 8.dp

@@ -2,6 +2,11 @@
 
 Paket APK dan catatan setiap rilis tersedia di [GitHub Releases](https://github.com/zenn889/PureWave/releases).
 
+## v2.25.8
+
+- Kartu musik di beranda mengikuti lagu, posisi, dan status putar aktif. Ketuk kartu untuk menjeda atau melanjutkan lagu.
+- Bagian progres yang sudah diputar bergerak saat musik berjalan di beranda, mini player, dan pemutar penuh. Perangkat dengan RAM rendah memakai gelombang statis.
+
 ## v2.25.7
 
 - Beranda menampilkan pintasan yang bisa digeser dan petak Putar lagi dari riwayat lokal. Petak menyesuaikan lebar layar dan ukuran teks.
