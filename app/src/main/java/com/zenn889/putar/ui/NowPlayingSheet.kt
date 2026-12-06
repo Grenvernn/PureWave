@@ -335,7 +335,7 @@ private fun PlayerBody(
                 ) { controls() }
             }
         } else {
-            val artSize = minOf(maxWidth - Space.md, maxHeight * 0.52f, 380.dp).coerceAtLeast(0.dp)
+            val artSize = minOf(maxWidth - Space.md, maxHeight * 0.46f, 380.dp).coerceAtLeast(0.dp)
             Column(
                 Modifier.fillMaxWidth().verticalScroll(scroll).padding(vertical = Space.sm),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -444,7 +444,7 @@ private fun PlayerUtility(
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Radius.sm),
         color = Color.Transparent, contentColor = colors.onSurface) {
         Column(
-            Modifier.padding(horizontal = Space.xs, vertical = Space.md),
+            Modifier.padding(horizontal = Space.xs, vertical = Space.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.xs)
         ) {
