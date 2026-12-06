@@ -1234,33 +1234,33 @@ fun PlayerApp() {
                                         )
                                     ) {
                                         if (q.isEmpty()) {
-                                            if (mirror.hasMedia) {
-                                                item(key = "continue") {
-                                                    ContinueRow(mirror, progressState, allSongsByUri[mirror.mediaId], ::togglePlayback)
-                                                }
-                                            }
                                             item(key = "shortcuts") {
-                                                QuickAccessRow(
-                                                    entries = listOf(
-                                                        QuickEntry("album", "Album", Icons.Filled.Album, rootAlbums.size, true),
-                                                        QuickEntry("artis", "Artis", Icons.Filled.People, rootArtists.size),
-                                                        QuickEntry("folder", "Folder", Icons.Filled.Folder, rootFolders.size),
-                                                        QuickEntry("video", "Video", Icons.Filled.Movie, rootVideos.size),
-                                                        QuickEntry("favorit", "Favorit", Icons.Filled.Favorite, favQueryTracks.size, true),
-                                                        QuickEntry("playlist", "Playlist", Icons.AutoMirrored.Filled.PlaylistPlay),
-                                                        QuickEntry("statistik", "Statistik", Icons.Filled.Insights),
-                                                        QuickEntry("eq", "Equalizer", Icons.Filled.Equalizer)
-                                                    )
-                                                ) { entry ->
-                                                    when (entry.key) {
-                                                        "album" -> tab = LibraryTab.ALBUM
-                                                        "artis" -> tab = LibraryTab.ARTIS
-                                                        "folder" -> tab = LibraryTab.FOLDER
-                                                        "video" -> tab = LibraryTab.VIDEO
-                                                        "favorit" -> tab = LibraryTab.FAVORIT
-                                                        "playlist" -> showPlaylistBrowser = true
-                                                        "statistik" -> showStats = true
-                                                        "eq" -> showEq = true
+                                                Column {
+                                                    if (mirror.hasMedia) {
+                                                        ContinueRow(mirror, progressState, allSongsByUri[mirror.mediaId], ::togglePlayback)
+                                                    }
+                                                    QuickAccessRow(
+                                                        entries = listOf(
+                                                            QuickEntry("album", "Album", Icons.Filled.Album, rootAlbums.size, true),
+                                                            QuickEntry("artis", "Artis", Icons.Filled.People, rootArtists.size),
+                                                            QuickEntry("folder", "Folder", Icons.Filled.Folder, rootFolders.size),
+                                                            QuickEntry("video", "Video", Icons.Filled.Movie, rootVideos.size),
+                                                            QuickEntry("favorit", "Favorit", Icons.Filled.Favorite, favQueryTracks.size, true),
+                                                            QuickEntry("playlist", "Playlist", Icons.AutoMirrored.Filled.PlaylistPlay),
+                                                            QuickEntry("statistik", "Statistik", Icons.Filled.Insights),
+                                                            QuickEntry("eq", "Equalizer", Icons.Filled.Equalizer)
+                                                        )
+                                                    ) { entry ->
+                                                        when (entry.key) {
+                                                            "album" -> tab = LibraryTab.ALBUM
+                                                            "artis" -> tab = LibraryTab.ARTIS
+                                                            "folder" -> tab = LibraryTab.FOLDER
+                                                            "video" -> tab = LibraryTab.VIDEO
+                                                            "favorit" -> tab = LibraryTab.FAVORIT
+                                                            "playlist" -> showPlaylistBrowser = true
+                                                            "statistik" -> showStats = true
+                                                            "eq" -> showEq = true
+                                                        }
                                                     }
                                                 }
                                             }
