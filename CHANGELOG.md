@@ -2,6 +2,10 @@
 
 Paket APK dan catatan setiap rilis tersedia di [GitHub Releases](https://github.com/zenn889/PureWave/releases).
 
+## v2.25.9
+
+- Tema Liquid Glass menambahkan palet biru gelap dan pantulan statis pada kartu pemutaran, mini player, dan navigasi bawah. Pilih lewat Pengaturan → Tampilan & tema.
+
 ## v2.25.8
 
 - Kartu musik di beranda mengikuti lagu, posisi, dan status putar aktif. Ketuk kartu untuk menjeda atau melanjutkan lagu.
