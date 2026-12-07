@@ -1,6 +1,8 @@
 package com.zenn889.putar.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,7 +72,7 @@ fun ThemeSheet(onDismiss: () -> Unit) {
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(
                 "Tampilan & tema",
                 style = MaterialTheme.typography.titleLarge,
@@ -86,10 +88,9 @@ fun ThemeSheet(onDismiss: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text("Mode", fontWeight = FontWeight.SemiBold, color = MutedInk)
             ThemeMode.entries.forEach { m ->
-                CheckRow(label = m.label, checked = mode == m && !(dynamic && m != ThemeMode.SYSTEM)) {
-                    if (!dynamic || m == ThemeMode.SYSTEM) {
-                        mode = m; persist()
-                    }
+                CheckRow(label = m.label, checked = mode == m) {
+                    mode = m
+                    persist()
                 }
             }
 
@@ -107,7 +108,6 @@ fun ThemeSheet(onDismiss: () -> Unit) {
                     checked = dynamic,
                     onCheckedChange = {
                         dynamic = it
-                        if (!it) mode = ThemeMode.DARK
                         persist()
                     },
                     colors = SwitchDefaults.colors(checkedTrackColor = Coral)

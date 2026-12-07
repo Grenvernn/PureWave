@@ -1,5 +1,7 @@
 package com.zenn889.putar.ui
 
+import com.zenn889.putar.ui.theme.LocalLiquidGlass
+import com.zenn889.putar.ui.theme.glassReflection
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -98,7 +100,7 @@ fun ContinueRow(mirror: PlayerMirror, progress: ProgressState, track: Track?, on
         color = colors.primary.copy(alpha = 0.08f).compositeOver(colors.surface),
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f))
     ) {
-        Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Column(Modifier.glassReflection(LocalLiquidGlass.current).padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Text(if (mirror.playing) "Sedang diputar" else "Lanjutkan mendengarkan", style = typography.labelLarge, color = colors.onSurfaceVariant)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Space.md),

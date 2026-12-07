@@ -120,7 +120,8 @@ enum class ThemeMode(val key: String, val label: String) {
     SYSTEM("system", "Ikuti sistem"),
     LIGHT("light", "Terang"),
     DARK("dark", "Gelap"),
-    OLED("oled", "Gelap murni (OLED)")
+    OLED("oled", "Gelap murni (OLED)"),
+    LIQUID_GLASS("liquid_glass", "Liquid Glass")
 }
 
 enum class AccentChoice(val key: String, val label: String) {
@@ -200,12 +201,20 @@ private fun accentSet(choice: AccentChoice, dark: Boolean): AccentSet = when (ch
 private fun applyPalette(
     dark: Boolean, oled: Boolean,
     accent: Color, bright: Color,
-    container: Color, onContainer: Color
+    glass: Boolean
 ) {
     Palette.accent = accent
     Palette.accentBright = bright
     Palette.error = if (dark) Color(0xFFFF6F5E) else Color(0xFFB3261E)
-    if (dark) {
+    if (glass) {
+        Palette.ink = Color(0xFFF1FAFF)
+        Palette.mutedInk = Color(0xFFB7CEDC)
+        Palette.faintInk = Color(0xFF90A9BB)
+        Palette.bg = Color(0xFF091823)
+        Palette.surface = Color(0xFF142B39)
+        Palette.surfaceHigh = Color(0xFF213D50)
+        Palette.outline = Color(0xFF577685)
+    } else if (dark) {
         Palette.ink = Color(0xFFF5F4F0)
         Palette.mutedInk = Color(0xFFA9A8A2)
         Palette.faintInk = Color(0xFF7A7A82)
@@ -275,27 +284,35 @@ fun PutarTheme(content: @Composable () -> Unit) {
     val systemDark = isSystemInDarkTheme()
     val dark = when (mode) {
         ThemeMode.LIGHT -> false
-        ThemeMode.DARK, ThemeMode.OLED -> true
+        ThemeMode.DARK, ThemeMode.OLED, ThemeMode.LIQUID_GLASS -> true
         ThemeMode.SYSTEM -> systemDark
     }
     val oled = mode == ThemeMode.OLED
 
-    val scheme = if (useDynamic) {
+    val glass = mode == ThemeMode.LIQUID_GLASS
+    val baseScheme = if (useDynamic) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         val acc = accentSet(accentKey, dark)
-        applyPalette(dark, oled, acc.main, acc.bright, acc.container, acc.onContainer)
+        applyPalette(dark, oled, acc.main, acc.bright, glass)
         schemeFor(dark, acc)
     }
     if (useDynamic) {
         // ikut warna wallpaper + mode
-        val d = scheme
+        val d = baseScheme
         applyPalette(
             dark, oled,
             d.primary, d.secondary,
-            d.primaryContainer, d.onPrimaryContainer
+            glass
         )
     }
+
+    val scheme = if (glass && useDynamic) baseScheme.copy(
+        background = Palette.bg, onBackground = Palette.ink,
+        surface = Palette.surface, onSurface = Palette.ink,
+        surfaceVariant = Palette.surfaceHigh, onSurfaceVariant = Palette.mutedInk,
+        outline = Palette.outline
+    ) else baseScheme
 
     // ikon sistem menyesuaikan tema app (bukan tema sistem)
     val view = LocalView.current
@@ -317,6 +334,7 @@ fun PutarTheme(content: @Composable () -> Unit) {
     // sini supaya seluruh aplikasi punya tinta yang benar tanpa harus setiap
     // Text menyebut warnanya sendiri.
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalLiquidGlass provides glass,
         androidx.compose.material3.LocalContentColor provides scheme.onBackground
     ) {
         MaterialTheme(colorScheme = scheme, typography = PureWaveTypography, content = content)

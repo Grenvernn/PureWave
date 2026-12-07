@@ -1,5 +1,7 @@
 package com.zenn889.putar.ui
 
+import com.zenn889.putar.ui.theme.LocalLiquidGlass
+import com.zenn889.putar.ui.theme.glassReflection
 import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -319,7 +321,7 @@ fun MiniPlayer(
             .padding(bottom = Space.xs)
     ) {
         Column(
-            Modifier.background(
+            Modifier.glassReflection(LocalLiquidGlass.current).background(
                 Brush.horizontalGradient(
                     listOf(accent.copy(alpha = if (dark) 0.25f else 0.12f), Color.Transparent)
                 )

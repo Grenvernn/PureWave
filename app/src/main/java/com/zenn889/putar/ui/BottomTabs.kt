@@ -1,5 +1,7 @@
 package com.zenn889.putar.ui
 
+import com.zenn889.putar.ui.theme.LocalLiquidGlass
+import com.zenn889.putar.ui.theme.glassReflection
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -71,6 +73,7 @@ fun PureWaveBottomBar(current: LibraryTab, onSelect: (LibraryTab) -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .glassReflection(LocalLiquidGlass.current)
                 .selectableGroup()
                 .padding(horizontal = Space.xs, vertical = Space.xs)
         ) {
