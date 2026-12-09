@@ -1,5 +1,8 @@
 package com.zenn889.putar
 
+import java.io.File
+import com.zenn889.putar.data.importTrackCover
+import kotlinx.coroutines.CancellationException
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
@@ -428,7 +431,43 @@ fun PlayerApp() {
 
     // --- pustaka, izin ---
     var granted by remember { mutableStateOf(context.hasAllMediaPermission()) }
-    var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var scannedTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    val coverPrefs = remember(context) { context.getSharedPreferences("track_covers", Context.MODE_PRIVATE) }
+    var covers by remember { mutableStateOf(coverPrefs.all.mapValues { it.value as String }) }
+    val tracks = remember(scannedTracks, covers) {
+        scannedTracks.map { track -> covers[track.contentUri]?.let { track.copy(artUri = it) } ?: track }
+    }
+    fun updateCover(id: String, photo: File?) {
+        val previous = covers[id]
+        val custom = photo?.let { Uri.fromFile(it).toString() }
+        coverPrefs.edit().putString(id, custom).apply()
+        covers = if (custom == null) covers - id else covers + (id to custom)
+        val art = (custom ?: scannedTracks.firstOrNull { it.contentUri == id }?.artUri)?.let(Uri::parse)
+        controller?.let { player ->
+            for (i in 0 until player.mediaItemCount) {
+                val item = player.getMediaItemAt(i)
+                if (item.mediaId == id) {
+                    val metadata = item.mediaMetadata.buildUpon().setArtworkUri(art).build()
+                    player.replaceMediaItem(i, item.buildUpon().setUri(Uri.parse(id)).setMediaMetadata(metadata).build())
+                }
+            }
+        }
+        previous?.let { Uri.parse(it).path }?.let { File(it).delete() }
+    }
+    var coverTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    val chooseCover = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val target = coverTarget
+        coverTarget = null
+        if (uri != null && target != null) uiScope.launch {
+            try {
+                updateCover(target, importTrackCover(context, uri))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(context, "Foto tidak bisa dipakai sebagai sampul")
+            }
+        }
+    }
     var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var audioScanned by remember { mutableStateOf(false) }
@@ -553,14 +592,14 @@ fun PlayerApp() {
             // untuk menyegarkan (dan hasilnya disimpan untuk pembukaan berikutnya).
             val cached = LibraryCache.load(context)
             if (cached != null) {
-                tracks = cached.first
+                scannedTracks = cached.first
                 videos = cached.second
             } else {
                 loading = true          // pembukaan pertama: belum ada simpanan
             }
             restoring = false
             val lib = repo.loadLibrary()
-            tracks = lib
+            scannedTracks = lib
             audioScanned = true
             val vids = repo.loadVideos()
             videos = vids
@@ -1565,6 +1604,15 @@ fun PlayerApp() {
         TrackContextSheet(
             track = tr,
             isFavorite = tr.contentUri in favUris,
+            onChooseCover = {
+                coverTarget = tr.contentUri
+                contextTrack = null
+                chooseCover.launch("image/*")
+            },
+            onResetCover = if (tr.contentUri in covers) ({
+                updateCover(tr.contentUri, null)
+                contextTrack = null
+            }) else null,
             onPlayNow = {
                 playList(listOf(tr), 0, false)
                 contextTrack = null

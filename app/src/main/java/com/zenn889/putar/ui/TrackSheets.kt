@@ -2,6 +2,9 @@ package com.zenn889.putar.ui
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Photo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -98,6 +101,8 @@ private fun ActionRow(icon: ImageVector, title: String, tint: Color = MaterialTh
 fun TrackContextSheet(
     track: Track,
     isFavorite: Boolean,
+    onChooseCover: () -> Unit,
+    onResetCover: (() -> Unit)?,
     onPlayNow: () -> Unit,
     onPlayNext: () -> Unit,
     onAddQueue: () -> Unit,
@@ -111,7 +116,7 @@ fun TrackContextSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(Modifier.padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text(
                     track.title,
@@ -127,6 +132,8 @@ fun TrackContextSheet(
                 )
             }
             Spacer(Modifier.height(10.dp))
+            ActionRow(Icons.Filled.Photo, "Pilih foto sampul", onClick = onChooseCover)
+            if (onResetCover != null) ActionRow(Icons.Filled.Photo, "Kembalikan sampul asli", onClick = onResetCover)
             ActionRow(Icons.Filled.PlayArrow, "Putar sekarang") { onPlayNow() }
             ActionRow(Icons.Filled.SkipNext, "Putar berikutnya") { onPlayNext() }
             ActionRow(Icons.AutoMirrored.Filled.PlaylistAdd, "Tambah ke antrian") { onAddQueue() }

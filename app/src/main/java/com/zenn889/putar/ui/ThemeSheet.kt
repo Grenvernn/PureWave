@@ -1,5 +1,11 @@
 package com.zenn889.putar.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.PlayArrow
+import com.zenn889.putar.ui.theme.LocalLiquidGlass
+import com.zenn889.putar.ui.theme.glassReflection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -72,7 +78,7 @@ fun ThemeSheet(onDismiss: () -> Unit) {
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp)) {
             Text(
                 "Tampilan & tema",
                 style = MaterialTheme.typography.titleLarge,
@@ -86,76 +92,80 @@ fun ThemeSheet(onDismiss: () -> Unit) {
             )
 
             Spacer(Modifier.height(14.dp))
-            Text("Mode", fontWeight = FontWeight.SemiBold, color = MutedInk)
-            ThemeMode.entries.forEach { m ->
-                CheckRow(label = m.label, checked = mode == m) {
-                    mode = m
-                    persist()
-                }
-            }
-
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Warna wallpaper (Material You)", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Android 12+ · ikut warna wallpaper HP",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedInk
-                    )
-                }
-                Switch(
-                    checked = dynamic,
-                    onCheckedChange = {
-                        dynamic = it
+            ThemePreview(mode.label)
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
+                Text("Mode", fontWeight = FontWeight.SemiBold, color = MutedInk)
+                ThemeMode.entries.forEach { m ->
+                    CheckRow(label = m.label, checked = mode == m) {
+                        mode = m
                         persist()
-                    },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Coral)
-                )
-            }
+                    }
+                }
 
-            if (!dynamic) {
-                Spacer(Modifier.height(10.dp))
-                Text("Aksen", fontWeight = FontWeight.SemiBold, color = MutedInk)
-                Row(Modifier.padding(vertical = 6.dp)) {
-                    val swatches = mapOf(
-                        AccentChoice.CORAL to Color(0xFFFF5A36),
-                        AccentChoice.MINT to Color(0xFF1FBF8F),
-                        AccentChoice.SKY to Color(0xFF3D8BFF),
-                        AccentChoice.VIOLET to Color(0xFF8B5CF6),
-                        AccentChoice.GOLD to Color(0xFFE8A33D)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Warna wallpaper (Material You)", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Android 12+ · ikut warna wallpaper HP",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedInk
+                        )
+                    }
+                    Switch(
+                        checked = dynamic,
+                        onCheckedChange = {
+                            dynamic = it
+                            persist()
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Coral)
                     )
-                    AccentChoice.entries.forEach { a ->
-                        val c = swatches[a] ?: Coral
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .padding(end = 14.dp)
-                                .clickable { accent = a; persist() }
-                        ) {
-                            Row(
+                }
+
+                if (!dynamic) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Aksen", fontWeight = FontWeight.SemiBold, color = MutedInk)
+                    Row(Modifier.padding(vertical = 6.dp)) {
+                        val swatches = mapOf(
+                            AccentChoice.CORAL to Color(0xFFFF5A36),
+                            AccentChoice.MINT to Color(0xFF1FBF8F),
+                            AccentChoice.SKY to Color(0xFF3D8BFF),
+                            AccentChoice.VIOLET to Color(0xFF8B5CF6),
+                            AccentChoice.GOLD to Color(0xFFE8A33D)
+                        )
+                        AccentChoice.entries.forEach { a ->
+                            val c = swatches[a] ?: Coral
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(c)
-                                    .clickable { accent = a; persist() },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                                    .padding(end = 14.dp)
+                                    .clickable { accent = a; persist() }
                             ) {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = if (accent == a && !dynamic) Color.White
-                                    else Color.Transparent,
-                                    modifier = Modifier.size(22.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(c)
+                                        .clickable { accent = a; persist() },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = if (accent == a && !dynamic) Color.White
+                                        else Color.Transparent,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    a.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (accent == a) Coral else FaintInk
                                 )
                             }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                a.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (accent == a) Coral else FaintInk
-                            )
                         }
                     }
                 }
@@ -186,5 +196,28 @@ private fun CheckRow(label: String, checked: Boolean, onSelect: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal
         )
+    }
+}
+
+@Composable
+private fun ThemePreview(mode: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceVariant,
+        border = BorderStroke(1.dp, colors.outline)
+    ) {
+        Column(Modifier.fillMaxWidth().glassReflection(LocalLiquidGlass.current).padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AlbumArt(null, size = 40.dp, seed = "PureWave")
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Pratinjau pemutar", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                    Text(mode, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.clip(CircleShape)
+                    .background(colors.primary).padding(6.dp), tint = colors.onPrimary)
+            }
+            WaveSeekTrack({ 0.42f }, colors.primary, colors.outline)
+        }
     }
 }
