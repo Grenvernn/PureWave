@@ -19,8 +19,8 @@ android {
         applicationId = "com.zenn889.putar"
         minSdk = 24
         targetSdk = 36
-        versionCode = 66
-        versionName = "2.25.10"
+        versionCode = 67
+        versionName = "2.25.11"
     }
 
     signingConfigs {

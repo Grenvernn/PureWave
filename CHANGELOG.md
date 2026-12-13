@@ -2,6 +2,12 @@
 
 Paket APK dan catatan setiap rilis tersedia di [GitHub Releases](https://github.com/zenn889/PureWave/releases).
 
+## v2.25.11
+
+- Equalizer dan Bass Boost kini memperbarui level saat slider digeser tanpa membuat ulang efek audio.
+- Sleep timer memulihkan volume jika proses mengecilkan suara dibatalkan.
+- Normalisasi volume dapat menguatkan lagu yang pelan dan menangani perpindahan lagu yang cepat.
+
 ## v2.25.10
 
 - Pratinjau mini player mengikuti pilihan tema dan aksen.
