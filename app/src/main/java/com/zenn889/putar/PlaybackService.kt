@@ -1,6 +1,7 @@
 package com.zenn889.putar
 
 import android.content.Intent
+import android.media.audiofx.LoudnessEnhancer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -9,6 +10,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.zenn889.putar.data.VolumeNorm
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -30,6 +32,17 @@ class PlaybackService : MediaSessionService() {
 
     /** Berjalan selama service hidup; dipakai untuk detak progres widget. */
     private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Pembacaan gain lagu yang sedang berjalan; dibatalkan saat lagu berganti lagi. */
+    private var volumeNormJob: Job? = null
+
+    /**
+     * Penguat untuk gain normalisasi di atas 1.0 (lagu yang direkam pelan).
+     * `Player.volume` hanya 0..1, jadi tanpa ini lagu pelan tidak pernah
+     * dikeraskan. Dibuat sekali per sesi audio.
+     */
+    private var loudness: LoudnessEnhancer? = null
+    private var loudnessSession = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -81,7 +94,19 @@ class PlaybackService : MediaSessionService() {
             runCatching { player.setAudioSessionId(fixedSession) }
             AudioFx.attach(this, fixedSession)
         }
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaSession = MediaSession.Builder(this, player)
+            .setCallback(object : MediaSession.Callback {
+                override fun onDisconnected(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo
+                ) {
+                    // UI yang memudarkan volume (sleep timer) bisa tertutup di
+                    // tengah fade. Kembalikan volume ke gain normalisasi supaya
+                    // tidak tertinggal kecil.
+                    session.player.volume = VolumeNorm.playerVolume
+                }
+            })
+            .build()
 
         // Progres di widget tidak punya event — ia berjalan terus. Jadi kita
         // dorong ~1x/detik selama lagu berputar. `pushWidget` langsung keluar
@@ -132,25 +157,66 @@ class PlaybackService : MediaSessionService() {
      * Terapkan normalisasi volume untuk lagu yang sedang diputar. Pembacaan tag
      * dilakukan di IO thread karena menyentuh file; volume diset kembali di
      * main thread. Kalau fitur mati (atau lagu tanpa tag ReplayGain), gain 1.0.
+     *
+     * Saat lagu diganti cepat berturut-turut, pembacaan lama dibatalkan dan
+     * hasilnya hanya dipasang kalau lagu yang aktif masih sama — supaya gain
+     * lagu sebelumnya tidak menempel ke lagu baru.
      */
     private fun applyVolumeNorm(player: Player) {
+        volumeNormJob?.cancel()
         val item = player.currentMediaItem ?: return
         val uri = item.mediaId
         if (!VolumeNorm.enabled(applicationContext)) {
-            VolumeNorm.setBaseGain(1f)
-            player.volume = 1f
+            setGain(player, 1f)
             return
         }
-        widgetScope.launch {
+        volumeNormJob = widgetScope.launch {
             val gain = withContext(Dispatchers.IO) {
                 VolumeNorm.gainFor(
                     applicationContext, uri,
                     VolumeNorm.filePathFor(applicationContext, uri)
                 )
             }
-            VolumeNorm.setBaseGain(gain)
-            player.volume = gain
+            if (player.currentMediaItem?.mediaId != uri) return@launch
+            setGain(player, gain)
         }
+    }
+
+    /** Pasang gain linear: bagian ≤ 1 sebagai volume, sisanya lewat penguat. */
+    private fun setGain(player: Player, gain: Float) {
+        VolumeNorm.setBaseGain(gain)
+        val applied = VolumeNorm.baseGain
+        player.volume = VolumeNorm.playerVolumeFor(applied)
+        setBoost(player, VolumeNorm.boostMillibels(applied))
+    }
+
+    private fun setBoost(player: Player, millibels: Int) {
+        val sid = (player as? ExoPlayer)?.audioSessionId ?: 0
+        if (millibels <= 0) {
+            runCatching { loudness?.enabled = false }
+            return
+        }
+        if (sid <= 0) return
+        try {
+            if (loudness == null || loudnessSession != sid) {
+                releaseLoudness()
+                loudness = LoudnessEnhancer(sid)
+                loudnessSession = sid
+            }
+            loudness?.apply {
+                setTargetGain(millibels)
+                enabled = true
+            }
+        } catch (_: Exception) {
+            // perangkat tanpa LoudnessEnhancer: lagu pelan tetap diputar apa adanya
+            releaseLoudness()
+        }
+    }
+
+    private fun releaseLoudness() {
+        runCatching { loudness?.release() }
+        loudness = null
+        loudnessSession = 0
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -182,6 +248,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         widgetScope.cancel()
         AudioFx.release()
+        releaseLoudness()
         instance = null
         mediaSession?.run {
             player.release()

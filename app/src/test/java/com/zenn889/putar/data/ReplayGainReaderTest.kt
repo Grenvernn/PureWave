@@ -322,4 +322,23 @@ class ReplayGainReaderTest {
         assertEquals(2f, VolumeNorm.linearFor(ReplayGain(30f)), 0.0001f)
         assertEquals(0.25f, VolumeNorm.linearFor(ReplayGain(-40f)), 0.0001f)
     }
+
+    /* ---------- pembagian gain: volume pemutar + penguat ---------- */
+
+    @Test
+    fun `gain di bawah 1 seluruhnya lewat volume tanpa penguat`() {
+        assertEquals(0.5f, VolumeNorm.playerVolumeFor(0.5f), 0.0001f)
+        assertEquals(0, VolumeNorm.boostMillibels(0.5f))
+        assertEquals(1f, VolumeNorm.playerVolumeFor(1f), 0.0001f)
+        assertEquals(0, VolumeNorm.boostMillibels(1f))
+    }
+
+    @Test
+    fun `gain di atas 1 memakai volume penuh dan penguat millibel`() {
+        // x2 = +6,02 dB = 602 mB; volume Media3 tidak boleh lewat 1.0
+        assertEquals(1f, VolumeNorm.playerVolumeFor(2f), 0.0001f)
+        assertEquals(602, VolumeNorm.boostMillibels(2f))
+        // x1.25 = +1,94 dB
+        assertEquals(194, VolumeNorm.boostMillibels(1.25f))
+    }
 }
