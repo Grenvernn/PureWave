@@ -25,7 +25,11 @@ object VolumeNorm {
     private const val MIN_GAIN = 0.25f
     private const val MAX_GAIN = 2.0f
 
-    /** Cache gain per content-URI (baca file tidak diulang tiap ganti lagu). */
+    /**
+     * Cache gain per content-URI (baca file tidak diulang tiap ganti lagu).
+     * Diakses dari beberapa thread IO sekaligus; dengan urutan akses, bahkan
+     * `get` mengubah struktur map — jadi semua akses lewat `synchronized`.
+     */
     private val cache = object : LinkedHashMap<String, Float>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>): Boolean =
             size > 500
@@ -35,6 +39,25 @@ object VolumeNorm {
     @Volatile
     var baseGain: Float = 1f
         private set
+
+    /**
+     * Bagian gain yang dipasang sebagai `Player.volume`. Media3 hanya
+     * menerima volume 0..1, jadi bagian di atas 1.0 dijalankan lewat
+     * penguat terpisah (lihat [boostMillibels]). Fade sleep timer memakai
+     * nilai ini sebagai titik awal.
+     */
+    val playerVolume: Float
+        get() = playerVolumeFor(baseGain)
+
+    /** Volume pemutar (0..1) untuk sebuah gain linear. */
+    internal fun playerVolumeFor(gain: Float): Float = gain.coerceIn(0f, 1f)
+
+    /**
+     * Penguatan tambahan dalam millibel untuk gain di atas 1.0 (0 kalau gain
+     * ≤ 1). Dipasang ke LoudnessEnhancer pada sesi audio pemutar.
+     */
+    internal fun boostMillibels(gain: Float): Int =
+        if (gain <= 1f) 0 else Math.round(2000.0 * Math.log10(gain.toDouble())).toInt()
 
     /** Dipakai pemutar saat ganti lagu / setelan diubah. */
     fun setBaseGain(gain: Float) {
@@ -54,10 +77,10 @@ object VolumeNorm {
     /** Gain untuk satu lagu. 1.0 kalau fitur mati atau lagunya tanpa tag. */
     fun gainFor(c: Context, uri: String, filePath: String?): Float {
         if (!enabled(c)) return 1f
-        cache[uri]?.let { return it }
+        synchronized(cache) { cache[uri] }?.let { return it }
         val path = filePath ?: return 1f
         val gain = linearFor(ReplayGainReader.read(File(path)))
-        cache[uri] = gain
+        synchronized(cache) { cache[uri] = gain }
         return gain
     }
 
@@ -91,5 +114,5 @@ object VolumeNorm {
         }
     }.getOrNull()
 
-    fun clearCache() = cache.clear()
+    fun clearCache() = synchronized(cache) { cache.clear() }
 }

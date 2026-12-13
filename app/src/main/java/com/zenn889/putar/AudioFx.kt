@@ -107,37 +107,33 @@ object AudioFx {
         applyCurrent(c)
     }
 
-    /** Tempel efek ke sesi audio aktif (dipanggil service saat audioSessionId berubah). */
+    /**
+     * Tempel efek ke sesi audio aktif (dipanggil service saat audioSessionId
+     * berubah, dan dari UI lewat `refreshFx`).
+     *
+     * Objek Equalizer/BassBoost hanya dibuat ulang kalau sesinya berganti atau
+     * pemasangan sebelumnya gagal. Untuk sesi yang sama, setelan cukup
+     * diterapkan ke objek yang sudah ada — membuat ulang efek di tengah lagu
+     * bisa terdengar sebagai klik/putus, dan event pemutar (play, pause,
+     * buffering) datang sangat sering.
+     */
+    @Synchronized
     fun attach(context: Context, session: Int) {
         if (session <= 0) return
+        val c = context.applicationContext
+        if (session == sessionId && available && eq != null) {
+            applySettings(c)
+            return
+        }
         release()
         sessionId = session
         available = false
-        val c = context.applicationContext
         try {
-            val eq = Equalizer(0, session)
-            val bb = BassBoost(0, session)
-            val enabled = isEnabled(c)
-
-            if (enabled) {
-                val range = eq.bandLevelRange // short[]
-                val min = range[0].toInt()
-                val max = range[1].toInt()
-                val bandCount = eq.numberOfBands.toInt().coerceAtMost(BAND_COUNT)
-                for (i in 0 until bandCount) {
-                    val mB = bandLevel(c, i).coerceIn(min, max)
-                    eq.setBandLevel(i.toShort(), mB.toShort())
-                }
-                val bs = bassLevel(c).coerceIn(0, 1000)
-                bb.setStrength(bs.toShort())
-                bb.enabled = bs > 0
-            }
-
-            eq.enabled = enabled
-            this.eq = eq
-            this.bass = bb
+            this.eq = Equalizer(0, session)
+            this.bass = BassBoost(0, session)
             available = true
-            log(c, "attach OK: session=$session enabled=$enabled bands=${
+            applySettings(c) // kalau gagal, ini menurunkan `available` lagi
+            log(c, "attach OK: session=$session enabled=${isEnabled(c)} bands=${
                 (0 until BAND_COUNT).joinToString(",") { bandLevel(c, it).toString() }
             } bass=${bassLevel(c)}")
         } catch (e: Exception) {
@@ -147,20 +143,61 @@ object AudioFx {
         }
     }
 
-    /** Tulis baris log equalizer ke <app>/files/eq.log (untuk laporan). */
+    /** Terapkan setelan tersimpan ke objek efek yang sudah terpasang. */
+    private fun applySettings(c: Context) {
+        val eq = this.eq ?: return
+        val bb = this.bass
+        val enabled = isEnabled(c)
+        try {
+            if (enabled) {
+                val range = eq.bandLevelRange // short[]
+                val min = range[0].toInt()
+                val max = range[1].toInt()
+                val bandCount = eq.numberOfBands.toInt().coerceAtMost(BAND_COUNT)
+                for (i in 0 until bandCount) {
+                    val mB = bandLevel(c, i).coerceIn(min, max)
+                    eq.setBandLevel(i.toShort(), mB.toShort())
+                }
+            }
+            eq.enabled = enabled
+            if (bb != null) {
+                val bs = if (enabled) bassLevel(c).coerceIn(0, 1000) else 0
+                if (bs > 0) bb.setStrength(bs.toShort())
+                bb.enabled = bs > 0
+            }
+        } catch (e: Exception) {
+            // efek bisa direbut aplikasi lain; tandai gagal supaya
+            // pemasangan berikutnya membuat objek baru
+            available = false
+            log(c, "apply GAGAL: session=$sessionId err=${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    /**
+     * Tulis baris log equalizer ke <app>/files/eq.log (untuk laporan).
+     * Ukurannya dibatasi: kalau lewat [LOG_MAX_BYTES], separuh awal dibuang.
+     */
     private fun log(c: Context, msg: String) {
         runCatching {
             val dir = c.getExternalFilesDir(null) ?: c.filesDir
+            val f = File(dir, "eq.log")
+            if (f.length() > LOG_MAX_BYTES) {
+                val text = f.readText()
+                f.writeText(text.substring(text.length / 2).substringAfter('\n'))
+            }
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-            File(dir, "eq.log").appendText("$stamp  $msg\n")
+            f.appendText("$stamp  $msg\n")
         }
     }
+
+    private const val LOG_MAX_BYTES = 64 * 1024L
 
     /** Terapkan ulang ke sesi yang sedang aktif (dipanggil UI setelah ubah setelan). */
     fun applyCurrent(context: Context) {
         if (sessionId > 0) attach(context, sessionId)
     }
 
+    @Synchronized
     fun release() {
         try { eq?.release() } catch (_: Exception) { }
         try { bass?.release() } catch (_: Exception) { }

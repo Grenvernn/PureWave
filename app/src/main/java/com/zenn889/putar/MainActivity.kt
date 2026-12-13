@@ -160,6 +160,7 @@ import com.zenn889.putar.ui.theme.Motion
 import com.zenn889.putar.ui.theme.PutarTheme
 import com.zenn889.putar.ui.theme.rememberIsLowRamDevice
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -697,17 +698,26 @@ fun PlayerApp() {
     var nextStack by remember { mutableStateOf(0) }
 
     // fade-out lembut ~3 dtk lalu pause (gain normalisasi tetap dihormati)
+    var fadeJob by remember { mutableStateOf<Job?>(null) }
     fun fadePause() {
         val c = controller ?: return
-        val base = VolumeNorm.baseGain
-        uiScope.launch {
-            val steps = 14
-            for (i in steps downTo 1) {
-                c.volume = base * i.toFloat() / steps
-                delay(220)
+        fadeJob?.cancel()
+        val base = VolumeNorm.playerVolume
+        fadeJob = uiScope.launch {
+            try {
+                val steps = 14
+                for (i in steps downTo 1) {
+                    c.volume = base * i.toFloat() / steps
+                    delay(220)
+                }
+                c.pause()
+            } finally {
+                // Selalu kembalikan volume, termasuk saat fade dibatalkan di
+                // tengah jalan (Activity ditutup / fade baru dimulai). Tanpa
+                // ini volume pemutar di service tertinggal kecil sampai lagu
+                // berikutnya.
+                runCatching { c.volume = VolumeNorm.playerVolume }
             }
-            c.pause()
-            c.volume = base
         }
     }
 
