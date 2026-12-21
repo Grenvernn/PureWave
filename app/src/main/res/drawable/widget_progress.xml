@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bar progres widget pemutar: jalur tipis + isian coral (warna merek). -->
+<!-- Bar progres widget pemutar: jalur tipis + isian biru muda. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
@@ -11,7 +11,7 @@
         <clip>
             <shape android:shape="rectangle">
                 <corners android:radius="3dp" />
-                <solid android:color="#FFFF5A36" />
+                <solid android:color="#FF8FECFA" />
             </shape>
         </clip>
     </item>

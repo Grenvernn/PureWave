@@ -4,6 +4,13 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,6 +70,7 @@ fun LyricsSheet(
     onSeek: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var full by rememberSaveable { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
     val currentIdx by remember(lyrics, progress) {
@@ -74,19 +82,15 @@ fun LyricsSheet(
         }
     }
 
-    LaunchedEffect(lyrics, currentIdx) {
+    LaunchedEffect(lyrics, currentIdx, full) {
         if (currentIdx >= 0) listState.animateScrollToItem((currentIdx - 2).coerceAtLeast(0))
         else listState.scrollToItem(0)
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
+    val panel: @Composable () -> Unit = {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (full) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxWidth())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp)
         ) {
@@ -95,9 +99,13 @@ fun LyricsSheet(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "Lirik",
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
+                TextButton(onClick = { full = !full }) {
+                    Text(if (full) "Perkecil" else "Layar penuh")
+                }
             }
             Text(
                 title.ifBlank { "Lagu tanpa judul" },
@@ -132,16 +140,19 @@ fun LyricsSheet(
                     state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 420.dp)
+                        .then(if (full) Modifier.weight(1f) else Modifier.heightIn(max = 420.dp))
                 ) {
                     itemsIndexed(lyrics.lines) { i, line ->
                         val active = i == currentIdx
                         Text(
                             if (lyrics.timed) line.text.ifEmpty { "♪" } else line.text,
-                            style = if (active) MaterialTheme.typography.titleMedium
+                            style = if (full) MaterialTheme.typography.titleLarge
+                            else if (active) MaterialTheme.typography.titleMedium
                             else MaterialTheme.typography.bodyLarge,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            color = if (active) Coral else MutedInk,
+                            color = androidx.compose.animation.animateColorAsState(
+                                if (active) Coral else MutedInk, label = "Sorotan lirik"
+                            ).value,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (lyrics.timed) Modifier.clickable { onSeek(line.timeMs) } else Modifier)
@@ -157,6 +168,14 @@ fun LyricsSheet(
                 }
             }
         }
+    }
+    if (full) {
+        Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(modifier = Modifier.fillMaxSize(), content = panel)
+        }
+    } else {
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface) { panel() }
     }
 }
 

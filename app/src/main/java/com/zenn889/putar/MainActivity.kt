@@ -340,26 +340,10 @@ fun PlayerApp() {
 
     Box(Modifier.fillMaxSize()) {
 
-    // latar: dasar + pendar coral tipis dari atas (biar tidak terasa datar)
-    Box(
-        modifier = Modifier
-            .matchParentSize()
-            .background(MaterialTheme.colorScheme.background)
-    )
-    Box(
-        modifier = Modifier
-            .matchParentSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Coral.copy(alpha = 0.09f), Color.Transparent, Color.Transparent),
-                    endY = 950f
-                )
-            )
-    )
-
     // --- kontrol pemutar (Media3) ---
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var mirror by remember { mutableStateOf(PlayerMirror()) }
+    com.zenn889.putar.ui.LibraryBackdrop(mirror.artwork, Modifier.matchParentSize())
     val progressState = remember { ProgressState() }
     val uiScope = rememberCoroutineScope()
     // pelacak pemutaran untuk statistik & sejarah
@@ -982,6 +966,7 @@ fun PlayerApp() {
     var showEq by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }
+    var showWrapped by rememberSaveable { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     val lyricsMediaUri = currentMediaItemUri(controller)
@@ -1507,6 +1492,10 @@ fun PlayerApp() {
                 showSettings = false
                 backupImport.launch(arrayOf("application/json"))
             },
+            onWrapped = {
+                showSettings = false
+                showWrapped = true
+            },
             onStats = {
                 showSettings = false
                 showStats = true
@@ -1553,6 +1542,9 @@ fun PlayerApp() {
         )
     }
 
+    if (showWrapped) {
+        com.zenn889.putar.ui.WrappedSheet(tracks) { showWrapped = false }
+    }
     if (showStats) {
         val pMap = StatsStore.playsMap(context)
         val mMap = StatsStore.minutesMap(context)

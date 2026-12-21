@@ -44,6 +44,8 @@ class PlaybackService : MediaSessionService() {
     private var loudness: LoudnessEnhancer? = null
     private var loudnessSession = 0
 
+    private val listening by lazy { com.zenn889.putar.data.ListeningHistory(applicationContext) }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -79,6 +81,7 @@ class PlaybackService : MediaSessionService() {
                                 Player.EVENT_MEDIA_ITEM_TRANSITION
                             )
                         ) {
+                            listening.update(if (player.isPlaying) player.currentMediaItem?.mediaId else null)
                             pushWidget(player)
                         }
                         if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
@@ -114,7 +117,10 @@ class PlaybackService : MediaSessionService() {
         widgetScope.launch {
             while (isActive) {
                 val p = mediaSession?.player
-                if (p != null && p.isPlaying) pushWidget(p)
+                if (p != null && p.isPlaying) {
+                    listening.checkpoint()
+                    pushWidget(p)
+                }
                 delay(1_000)
             }
         }
@@ -246,6 +252,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        listening.update(null)
         widgetScope.cancel()
         AudioFx.release()
         releaseLoudness()
