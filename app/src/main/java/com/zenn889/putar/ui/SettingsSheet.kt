@@ -102,6 +102,7 @@ fun SettingsSheet(
     onBackup: () -> Unit,
     onRestore: () -> Unit,
     onStats: () -> Unit,
+    onWrapped: () -> Unit,
     volumeNorm: Boolean,
     onToggleVolumeNorm: (Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -155,6 +156,7 @@ fun SettingsSheet(
                     SettingsRow(Icons.Filled.Palette, "Tema", themeSummary(context)) { showTheme = true }
                     SettingsRow(Icons.Filled.FilterAlt, "Filter pustaka", "Lagu pendek, nada dering, duplikat", onOpenFilters)
                     SettingsRow(Icons.AutoMirrored.Filled.PlaylistPlay, "Playlist", "Kelola daftar putar", onPlaylists)
+                    SettingsRow(Icons.Filled.Assessment, "PureWave Wrapped", "Rekap bulanan dan tahunan", onWrapped)
                     SettingsRow(Icons.Filled.Assessment, "Statistik mendengar", "Jumlah putar dan waktu mendengar", onStats)
                 }
                 SettingsGroup("Data") {

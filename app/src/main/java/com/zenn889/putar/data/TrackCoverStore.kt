@@ -13,13 +13,19 @@ import java.io.File
 import java.io.IOException
 
 /** Store a bounded private copy so the original gallery photo can move or disappear. */
-internal suspend fun importTrackCover(context: Context, uri: Uri): File = withContext(Dispatchers.IO) {
+internal suspend fun importTrackCover(context: Context, uri: Uri) =
+    importPhoto(context, uri, "track-covers", 640)
+
+internal suspend fun importWallpaper(context: Context, uri: Uri) =
+    importPhoto(context, uri, "wallpapers", 1280)
+
+private suspend fun importPhoto(context: Context, uri: Uri, directory: String, size: Int): File = withContext(Dispatchers.IO) {
     require(uri.scheme == "content")
-    val request = ImageRequest.Builder(context).data(uri).size(640, 640)
+    val request = ImageRequest.Builder(context).data(uri).size(size, size)
         .allowHardware(false).build()
     val result = context.imageLoader.execute(request) as? SuccessResult
         ?: throw IOException("Gambar tidak bisa dibaca")
-    val folder = File(context.filesDir, "track-covers").apply { mkdirs() }
+    val folder = File(context.filesDir, directory).apply { mkdirs() }
     val photo = File.createTempFile("cover-", ".jpg", folder)
     try {
         photo.outputStream().use {

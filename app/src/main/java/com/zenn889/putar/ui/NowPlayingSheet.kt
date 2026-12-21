@@ -161,7 +161,8 @@ fun NowPlayingSheet(
                 PlayerBody(
                     wide = wide,
                     artwork = { artSize ->
-                        val artShape = RoundedCornerShape(Radius.xl)
+                        val vinyl = rememberAppearance().vinyl
+                        val artShape = if (vinyl) CircleShape else RoundedCornerShape(Radius.xl)
                         Crossfade(
                             targetState = mirror.artwork to mirror.title,
                             modifier = Modifier.size(artSize)
@@ -171,7 +172,11 @@ fun NowPlayingSheet(
                             animationSpec = if (lowRam) snap() else tween(Motion.quick),
                             label = "sampul pemutar"
                         ) { (uri, title) ->
-                            AlbumArt(uri = uri, size = artSize, shape = artShape, seed = title)
+                            if (vinyl) {
+                                VinylArt(uri, title, artSize, mirror.playing && !lowRam)
+                            } else {
+                                AlbumArt(uri = uri, size = artSize, shape = artShape, seed = title)
+                            }
                         }
                     }
                 ) {

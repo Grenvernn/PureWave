@@ -95,6 +95,7 @@ fun ThemeSheet(onDismiss: () -> Unit) {
             ThemePreview(mode.label)
             Spacer(Modifier.height(10.dp))
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
+                AppearanceControls()
                 Text("Mode", fontWeight = FontWeight.SemiBold, color = MutedInk)
                 ThemeMode.entries.forEach { m ->
                     CheckRow(label = m.label, checked = mode == m) {
