@@ -33,3 +33,108 @@ jobs:
           name: laporan-tes
           path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: purewave-release
+      cancel-in-progress: false
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Periksa versi dan kesiapan penandatanganan
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READY: ${{ secrets.PUREWAVE_JKS_B64 != '' && secrets.PUREWAVE_JKS_PASSWORD != '' }}
+        run: |
+          set -euo pipefail
+          version=$(awk '/^[ ]*versionName = / {gsub(/"/,"",$3);print $3}' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          echo "APK=purewave-v$version.apk" >> "$GITHUB_ENV"
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          if [[ "$READY" != true ]]; then
+            echo "::warning::Atur PUREWAVE_JKS_B64 dan PUREWAVE_JKS_PASSWORD di Actions Secrets sebelum rilis otomatis."
+            exit 0
+          fi
+          if [[ "$latest" == "v$version" ]]; then
+            echo "Versi sudah terbit."
+            exit 0
+          fi
+          test "$(printf '%s\n' "$latest" "v$version" | sort -V | tail -1)" = "v$version"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        if: steps.check.outputs.publish == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Bangun paket rilis
+        if: steps.check.outputs.publish == 'true'
+        run: ./gradlew :app:lintVitalRelease :app:packageRelease --no-daemon
+
+      - name: Periksa identitas dan nomor versi
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ steps.check.outputs.latest }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          gh release download "$PREVIOUS" -p '*.apk' -O previous.apk
+          cp app/build/outputs/apk/release/*unsigned.apk unsigned.apk
+          "$bt/zipalign" -c -P 16 4 unsigned.apk
+          for file in previous unsigned; do
+            "$bt/aapt2" dump badging "$file.apk" > "$file.txt"
+            grep -q "^package: name='com.zenn889.putar' " "$file.txt"
+          done
+          grep -F "versionName='${TAG#v}'" unsigned.txt
+          code() { awk -F"'" '/^package:/{print $4}' "$1"; }
+          test "$(code unsigned.txt)" -gt "$(code previous.txt)"
+
+      - name: Tanda tangani dan cocokkan sertifikat
+        if: steps.check.outputs.publish == 'true'
+        env:
+          KEY_DATA: ${{ secrets.PUREWAVE_JKS_B64 }}
+          KEY_PASSWORD: ${{ secrets.PUREWAVE_JKS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_DATA" | base64 --decode > "$key"
+          unset KEY_DATA
+          "$signer" sign --ks "$key" --ks-key-alias putar --ks-pass env:KEY_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK" unsigned.apk
+          for file in "$APK" previous.apk; do
+            "$signer" verify --print-certs "$file" > "$file.cert"
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 2c40c65b6cc436334a34cd37fe51d75337ca3b937611c6bca3fc0b68bf25cc42' "$file.cert"
+          done
+          sha256sum "$APK" > "$APK.sha256"
+
+      - name: Terbitkan APK dan checksum
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          if gh release view "$TAG" --json isDraft,targetCommitish > release.json; then
+            jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' release.json
+          else
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "PureWave $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+          gh release download "$TAG" -p "$APK" -O check.apk
+          cmp "$APK" check.apk
+          gh release edit "$TAG" --draft=false --latest
